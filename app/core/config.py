@@ -32,6 +32,17 @@ class Settings(BaseSettings):
     message_expiry_days: int = 14
     media_queue_max_mb: int = 700
 
+    # Rate limiting — vezi app/middleware/rate_limiter.py. Două praguri:
+    # unul general (aplicat global, orice endpoint, prin middleware-ul din
+    # main.py) și unul strict (de adăugat explicit doar pe rutele care ating
+    # verificarea de identitate sau lookup de contact — cele mai costisitoare
+    # pentru baza de date per cerere: /ws/{full_id}, /messages/send,
+    # /groups/create, /groups/join, /users/resolve).
+    rate_limit_default_max_requests: int = 120
+    rate_limit_default_window_seconds: int = 60
+    rate_limit_strict_max_requests: int = 10
+    rate_limit_strict_window_seconds: int = 60
+
     model_config = SettingsConfigDict(env_file=".env", case_sensitive=False)
 
     @field_validator("database_url")
@@ -53,7 +64,16 @@ class Settings(BaseSettings):
             return v.replace("postgresql://", "postgresql+asyncpg://", 1)
         return v
 
-    @field_validator("full_id_length", "display_id_length", "message_expiry_days", "media_queue_max_mb")
+    @field_validator(
+        "full_id_length",
+        "display_id_length",
+        "message_expiry_days",
+        "media_queue_max_mb",
+        "rate_limit_default_max_requests",
+        "rate_limit_default_window_seconds",
+        "rate_limit_strict_max_requests",
+        "rate_limit_strict_window_seconds",
+    )
     @classmethod
     def must_be_positive(cls, v: int, info: ValidationInfo) -> int:
         if v <= 0:
