@@ -20,6 +20,13 @@ settings = get_settings()
 # CPU/memorie pentru un cost zero beneficiu.
 _ALLOWED_ID_CHARS = frozenset(string.ascii_letters + string.digits)
 
+# Lungimea unui username e o constantă de protocol fixă (parte din formatul
+# de UI/afișare — vezi și User.username: String(10) din models/user.py),
+# nu configurare per-deployment ca full_id_length. De asta rămâne literal
+# aici, nu în Settings.
+_USERNAME_MIN_LENGTH = 1
+_USERNAME_MAX_LENGTH = 10
+
 
 def validate_full_id(full_id: str) -> bool:
     """
@@ -50,3 +57,25 @@ def verify_identity(full_id: str, display_id: str) -> bool:
         return False
     expected = full_id[: settings.display_id_length]
     return hmac.compare_digest(expected, display_id)
+
+
+def validate_username_format(username: str) -> str:
+    """
+    Normalizează (strip) și validează un username: 1-10 caractere după
+    curățare.
+
+    Ridică ValueError direct (nu întoarce bool ca validate_full_id) fiindcă
+    fiecare apelant are nevoie și de valoarea normalizată, nu doar de un
+    răspuns da/nu — evită ca fiecare field_validator din API (users.py,
+    messages.py, groups.py — toate repetau exact aceeași logică de
+    strip() + verificare lungime) să reimplementeze el însuși pasul de strip.
+    """
+    if not isinstance(username, str):
+        raise ValueError("username invalid: trebuie să fie text")
+    cleaned = username.strip()
+    if not (_USERNAME_MIN_LENGTH <= len(cleaned) <= _USERNAME_MAX_LENGTH):
+        raise ValueError(
+            f"username trebuie să aibă între {_USERNAME_MIN_LENGTH} și "
+            f"{_USERNAME_MAX_LENGTH} caractere"
+        )
+    return cleaned
