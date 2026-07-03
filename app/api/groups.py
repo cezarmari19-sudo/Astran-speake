@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy import select, insert
 from pydantic import BaseModel, field_validator
 from ..core.database import get_db
-from ..core.security import validate_full_id
+from ..core.security import validate_full_id, validate_username_format
 from ..services.identity import verify_owner
 from ..models.group import Group, group_members
 import secrets
@@ -45,10 +45,7 @@ class CreateGroupRequest(BaseModel):
     @field_validator("admin_username")
     @classmethod
     def validate_admin_username(cls, v: str) -> str:
-        v = v.strip()
-        if len(v) < 1 or len(v) > 10:
-            raise ValueError("admin_username invalid")
-        return v
+        return validate_username_format(v)
 
     @field_validator("name")
     @classmethod
@@ -75,10 +72,7 @@ class JoinGroupRequest(BaseModel):
     @field_validator("user_username")
     @classmethod
     def validate_user_username(cls, v: str) -> str:
-        v = v.strip()
-        if len(v) < 1 or len(v) > 10:
-            raise ValueError("user_username invalid")
-        return v
+        return validate_username_format(v)
 
     @field_validator("group_display_id")
     @classmethod
@@ -110,8 +104,8 @@ async def create_group(req: CreateGroupRequest, db: AsyncSession = Depends(get_d
         insert(group_members).values(
             group_id=group_id,
             user_id=req.admin_id,
-            is_admin="1",
-            can_send="1",
+            is_admin=True,
+            can_send=True,
         )
     )
 
@@ -138,12 +132,12 @@ async def join_group(req: JoinGroupRequest, db: AsyncSession = Depends(get_db)):
             insert(group_members).values(
                 group_id=group.group_id,
                 user_id=req.user_id,
-                is_admin="0",
-                can_send="1" if not group.only_admin_can_send else "0",
+                is_admin=False,
+                can_send=not group.only_admin_can_send,
             )
         )
     except IntegrityError:
-        # Înainte: membru dublu sau user inexistent picau cu 500 netratat.
+        # Membru dublu sau user inexistent — 409, nu 500 netratat.
         await db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, detail="ALREADY_MEMBER")
 
