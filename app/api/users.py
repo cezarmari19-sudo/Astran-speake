@@ -4,6 +4,13 @@
 Endpoint-ul vechi GET /users/{display_id} returna full_id oricui știa doar
 cele 7 caractere publice — anula complet modelul de securitate. Înlocuit cu
 /users/resolve, care cere ȘI username-ul.
+
+/resolve are rate limiting strict: fără el, endpoint-ul devine un vector
+de enumerare (încercări repetate de display_id + username pentru a găsi
+combinații valide), iar fiecare încercare atinge DB-ul indiferent de
+rezultat. /register nu primește aceeași limită strictă — e apelat o
+singură dată per instalare de aplicație, iar o limită prea agresivă ar
+afecta legitim mai mulți utilizatori noi din spatele aceluiași NAT.
 """
 from fastapi import APIRouter, HTTPException, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,6 +19,7 @@ from ..core.database import get_db
 from ..core.security import validate_full_id
 from ..services.identity import resolve_by_display_id
 from ..models.user import User
+from ..middleware.rate_limiter import strict_rate_limit
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -78,7 +86,7 @@ async def register(req: RegisterRequest, db: AsyncSession = Depends(get_db)) -> 
     return RegisterResponse(status="registered", display_id=user.display_id, username=user.username)
 
 
-@router.get("/resolve", response_model=ResolveResponse)
+@router.get("/resolve", response_model=ResolveResponse, dependencies=[Depends(strict_rate_limit)])
 async def resolve_contact(
     display_id: str,
     username: str,
