@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet,
   ActivityIndicator, TextInput, Alert
@@ -6,61 +6,105 @@ import {
 import { registerUser } from '../servicii/api';
 import { saveIdentity, getIdentity } from '../servicii/stocare';
 import { generateKeyPair } from '../servicii/crypto';
+import { generateSecureId } from '../servicii/idUtils';
 
-const generateId = () => {
-  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  let id = '';
-  for (let i = 0; i < 20; i++) {
-    id += chars[Math.floor(Math.random() * chars.length)];
+const USERNAME_MIN_LENGTH = 1;
+const USERNAME_MAX_LENGTH = 10;
+
+/**
+ * Validare pură, fără efecte secundare — separată de handler-ul de UI ca
+ * să poată fi testată independent și reutilizată (ex: validare live pe
+ * TextInput în viitor, fără duplicare de reguli).
+ */
+const validateUsername = (rawUsername) => {
+  const trimmed = rawUsername.trim();
+  if (trimmed.length < USERNAME_MIN_LENGTH || trimmed.length > USERNAME_MAX_LENGTH) {
+    return {
+      valid: false,
+      trimmed,
+      error: `Numele trebuie să aibă între ${USERNAME_MIN_LENGTH} și ${USERNAME_MAX_LENGTH} caractere`,
+    };
   }
-  return id;
+  return { valid: true, trimmed, error: null };
 };
 
 export default function WelcomeScreen({ navigation }) {
   const [loading, setLoading] = useState(true);
+  const [creating, setCreating] = useState(false);
   const [username, setUsername] = useState('');
 
   useEffect(() => {
-    checkIdentity();
-  }, []);
+    let isMounted = true;
 
-  const checkIdentity = async () => {
-    try {
-      const { fullId } = await getIdentity();
-      if (fullId) {
-        navigation.replace('Chats');
-      } else {
-        setLoading(false);
+    const checkIdentity = async () => {
+      try {
+        const { fullId } = await getIdentity();
+        if (!isMounted) return;
+        if (fullId) {
+          navigation.replace('Chats');
+        } else {
+          setLoading(false);
+        }
+      } catch {
+        // Identitate absentă sau ilizibilă => tratăm ca "utilizator nou",
+        // nu ca eroare fatală: ecranul de creare cont e fallback-ul corect.
+        if (isMounted) setLoading(false);
       }
-    } catch {
-      setLoading(false);
-    }
-  };
+    };
 
-  const createAccount = async () => {
-    const trimmed = username.trim();
-    if (trimmed.length < 1 || trimmed.length > 10) {
-      Alert.alert('Nume invalid', 'Numele trebuie să aibă între 1 și 10 caractere');
+    checkIdentity();
+    // Cleanup previne un `setState` pe componentă demontată dacă
+    // navigarea se întâmplă în timp ce checkIdentity e încă în zbor
+    // (posibil pe conexiuni foarte lente la storage).
+    return () => { isMounted = false; };
+  }, [navigation]);
+
+  const createAccount = useCallback(async () => {
+    // Gardă explicită împotriva dublului tap, independentă de disable-ul
+    // vizual al butonului (care ar putea întârzia un frame pe device-uri
+    // lente).
+    if (creating) return;
+
+    const { valid, trimmed, error } = validateUsername(username);
+    if (!valid) {
+      Alert.alert('Nume invalid', error);
       return;
     }
-    setLoading(true);
-    try {
-      const fullId = generateId();
-      const { privateKey, publicKey } = await generateKeyPair();
 
-      const result = await registerUser(fullId, publicKey, trimmed);
-      if (result?.display_id) {
-        await saveIdentity(fullId, result.display_id, trimmed, privateKey, publicKey);
-        navigation.replace('Chats');
-      } else {
-        Alert.alert('Eroare', 'Nu s-a putut crea contul. Încearcă din nou.');
-        setLoading(false);
-      }
+    setCreating(true);
+    setLoading(true);
+
+    let fullId;
+    let keyPair;
+    try {
+      fullId = generateSecureId();
+      keyPair = generateKeyPair();
     } catch (e) {
-      Alert.alert('Eroare', e.message || 'Probleme de conexiune.');
+      // Eșec la generare locală (fără rețea implicată) — mesaj distinct,
+      // ca utilizatorul să nu creadă că e o problemă de conexiune.
+      Alert.alert('Eroare internă', 'Nu s-a putut genera identitatea. Repornește aplicația și încearcă din nou.');
       setLoading(false);
+      setCreating(false);
+      return;
     }
-  };
+
+    try {
+      const result = await registerUser(fullId, keyPair.publicKey, trimmed);
+      if (!result?.display_id) {
+        throw new Error('Răspuns invalid de la server (lipsește display_id)');
+      }
+      await saveIdentity(fullId, result.display_id, trimmed, keyPair.privateKey, keyPair.publicKey);
+      navigation.replace('Chats');
+      // Nu mai resetăm `loading`/`creating` aici intenționat: navigarea
+      // schimbă ecranul, iar componenta va fi demontată — resetarea ar fi
+      // muncă irosită și, în cazuri rare de fast-navigation, ar putea
+      // declanșa un update pe o componentă deja demontată.
+    } catch (e) {
+      Alert.alert('Eroare', e.message || 'Probleme de conexiune. Verifică internetul și încearcă din nou.');
+      setLoading(false);
+      setCreating(false);
+    }
+  }, [username, creating, navigation]);
 
   if (loading) return (
     <View style={styles.container}>
@@ -74,13 +118,18 @@ export default function WelcomeScreen({ navigation }) {
       <Text style={styles.subtitle}>Mesagerie privată și securizată</Text>
       <TextInput
         style={styles.input}
-        placeholder="Alege un nume (max 10 caractere)"
+        placeholder={`Alege un nume (max ${USERNAME_MAX_LENGTH} caractere)`}
         value={username}
         onChangeText={setUsername}
-        maxLength={10}
+        maxLength={USERNAME_MAX_LENGTH}
         autoCapitalize="none"
+        editable={!creating}
       />
-      <TouchableOpacity style={styles.button} onPress={createAccount}>
+      <TouchableOpacity
+        style={[styles.button, creating && styles.buttonDisabled]}
+        onPress={createAccount}
+        disabled={creating}
+      >
         <Text style={styles.buttonText}>Creează cont</Text>
       </TouchableOpacity>
     </View>
@@ -93,5 +142,6 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 16, color: '#666', marginBottom: 40 },
   input: { width: '100%', borderWidth: 1, borderColor: '#ddd', borderRadius: 12, padding: 14, fontSize: 16, marginBottom: 16 },
   button: { backgroundColor: '#075E54', padding: 16, borderRadius: 30, width: '100%', alignItems: 'center' },
+  buttonDisabled: { opacity: 0.6 },
   buttonText: { color: '#fff', fontSize: 18, fontWeight: 'bold' },
 });
