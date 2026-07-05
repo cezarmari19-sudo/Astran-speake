@@ -76,11 +76,58 @@ export const getContacts = async () => {
 };
 
 // ─── Mesaje ───────────────────────────────────────────────────
+const MESSAGES_KEY_PREFIX = 'messages_';
+
 export const saveMessages = async (contactId, messages) => {
-  await AsyncStorage.setItem(`messages_${contactId}`, JSON.stringify(messages));
+  await AsyncStorage.setItem(`${MESSAGES_KEY_PREFIX}${contactId}`, JSON.stringify(messages));
 };
 
 export const getMessages = async (contactId) => {
-  const data = await AsyncStorage.getItem(`messages_${contactId}`);
+  const data = await AsyncStorage.getItem(`${MESSAGES_KEY_PREFIX}${contactId}`);
   return data ? JSON.parse(data) : [];
+};
+
+// ─── Reset complet ──────────────────────────────────────────────
+/**
+ * Șterge identitatea, contactele ȘI toate mesajele salvate (per-contact),
+ * readucând aplicația la starea exactă de "prima instalare".
+ *
+ * Decizie de produs explicită: reset-ul e total, nu parțial. Păstrarea
+ * contactelor după ștergerea identității ar lăsa date "orfane" — contacte
+ * legate de o identitate (full_id + private_key) care nu mai există, ceea
+ * ce ar produce erori de criptare confuze dacă utilizatorul ar încerca să
+ * trimită un mesaj din noua identitate către un contact salvat sub cea
+ * veche (cheia publică a NOII identități nu a fost niciodată comunicată
+ * acelui contact).
+ *
+ * Extras separat de `clearIdentity` (SRP): `clearIdentity` rămâne
+ * responsabil strict de identitate și poate fi reutilizat izolat dacă
+ * apare vreodată un flux diferit (ex. "regenerează identitatea, păstrează
+ * contactele" — o decizie de produs distinctă, netratată aici). Această
+ * funcție orchestrează toate ștergerile necesare pentru reset-ul total
+ * cerut acum.
+ *
+ * Nu aruncă parțial: colectăm întâi toate cheile de mesaje existente
+ * (getAllKeys + filtrare pe prefix, fiindcă AsyncStorage nu oferă un
+ * index nativ al cheilor dinamice `messages_{contactId}`), apoi ștergem
+ * totul într-un singur apel `multiRemove` alături de identitate și
+ * contacte — minimizează numărul de operații I/O și reduce fereastra în
+ * care starea ar putea rămâne parțial curățată dacă procesul e întrerupt
+ * la mijloc (ex. aplicația e omorâtă de OS chiar în timpul reset-ului).
+ */
+export const resetAllData = async () => {
+  const allKeys = await AsyncStorage.getAllKeys();
+  const messageKeys = allKeys.filter((key) => key.startsWith(MESSAGES_KEY_PREFIX));
+
+  await Promise.all([
+    SecureStore.deleteItemAsync('full_id').catch(() => {}),
+    SecureStore.deleteItemAsync('private_key').catch(() => {}),
+    AsyncStorage.multiRemove([
+      'display_id',
+      'username',
+      'public_key',
+      'contacts',
+      ...messageKeys,
+    ]),
+  ]);
 };
