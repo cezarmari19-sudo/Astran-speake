@@ -24,11 +24,27 @@ jobs:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
-      - name: Instalare dependențe
+      # Instalare curată, fără cache stale: package-lock.json e sursa
+      # unică de adevăr pentru versiuni (fixate exact în package.json),
+      # deci `npm ci` e corect aici — mai rapid și mai determinist decât
+      # `npm install`, și eșuează explicit dacă lock-ul nu se potrivește
+      # cu package.json, în loc să rezolve silențios altă versiune.
+      - name: Instalare dependențe (curat, determinist)
+        working-directory: mobile
+        run: npm ci
+
+      # Verificare explicită ÎNAINTE de a trimite build-ul la EAS.
+      # expo-doctor detectă exact clasa de bug care a cauzat eșecul
+      # anterior (compileSdkVersion is not specified / expo-modules-
+      # autolinking): versiuni de pachete Expo nesincronizate cu SDK-ul
+      # declarat. A rula asta AICI, nu după ce EAS Build a consumat deja
+      # minute de cloud compute, e diferența dintre un feedback loop de
+      # 30 de secunde și unul de 5-10 minute.
+      - name: Verificare compatibilitate SDK (expo-doctor)
         working-directory: mobile
         run: |
-          npm install
-          npx expo install expo-build-properties --fix
+          npx expo-doctor
+          echo "expo-doctor exit code: $?"
 
       - name: Verify expo config
         working-directory: mobile
