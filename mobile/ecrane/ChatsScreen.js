@@ -120,6 +120,23 @@ export default function ChatsScreen({ navigation }) {
     return () => { isMounted = false; };
   }, []);
 
+  // Buton de acces la Setări în header — plasat aici (nu ca
+  // navigation.setOptions inline la fiecare render) ca dependențele
+  // efectului să fie explicite și stabile.
+  useEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <TouchableOpacity
+          onPress={() => navigation.navigate('Settings')}
+          style={styles.settingsBtn}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
+          <Text style={styles.settingsBtnText}>⚙️</Text>
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation]);
+
   const handleAddContact = useCallback(async (displayId, username) => {
     try {
       const user = await findUser(displayId, username);
@@ -199,6 +216,8 @@ const styles = StyleSheet.create({
   header: { backgroundColor: '#075E54', padding: 16 },
   myName: { color: '#fff', fontSize: 18, fontWeight: 'bold' },
   myId: { color: '#B2DFDB', fontSize: 12, marginTop: 2 },
+  settingsBtn: { paddingHorizontal: 8, paddingVertical: 4 },
+  settingsBtnText: { fontSize: 20 },
   searchBar: { flexDirection: 'row', padding: 10, borderBottomWidth: 1, borderColor: '#eee', gap: 6 },
   input: { flex: 1, borderWidth: 1, borderColor: '#ddd', borderRadius: 20, paddingHorizontal: 14, height: 40 },
   inputId: { flex: 0.9 },
