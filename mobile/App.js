@@ -1,3 +1,11 @@
+// IMPORTANT: acest import TREBUIE să fie prima linie din fișier, înaintea
+// oricărui alt import. Polyfill-ul instalează global `crypto.getRandomValues`,
+// de care depinde `nacl.box.keyPair()` din servicii/crypto.js — dacă vreun alt
+// modul (navigație, storage etc.) ar apuca să fie evaluat primul și ar atinge
+// indirect `crypto` înainte ca polyfill-ul să existe, generarea de chei ar
+// eșua sau ar folosi un RNG nesigur. Ordinea de mai jos nu e opțională.
+import 'react-native-get-random-values';
+
 import { useEffect, useState } from 'react';
 import { Modal, View, Text, Pressable, Linking, StyleSheet } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
@@ -18,11 +26,16 @@ export default function App() {
     const checkDonation = async () => {
       try {
         const last = await AsyncStorage.getItem(DONATION_KEY);
-        if (!last || Date.now() - parseInt(last) > INTERVAL_MS) {
+        if (!last || Date.now() - parseInt(last, 10) > INTERVAL_MS) {
           setShowDonation(true);
           await AsyncStorage.setItem(DONATION_KEY, Date.now().toString());
         }
-      } catch {}
+      } catch {
+        // Eșec silențios acceptabil aici: popup-ul de donație e strict
+        // cosmetic, fără impact funcțional — nu merită să blocheze sau să
+        // afecteze restul aplicației dacă AsyncStorage are o problemă
+        // tranzitorie.
+      }
     };
     checkDonation();
   }, []);
