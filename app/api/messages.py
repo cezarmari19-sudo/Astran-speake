@@ -4,6 +4,11 @@ nu poate citi conținutul niciunui mesaj.
 
 Vechiul request accepta orice sender_id cu format valid, fără verificare —
 oricine putea trimite mesaje care păreau să vină de la altcineva.
+
+Rate limiting strict adăugat: fiecare apel reușit atinge DB-ul de două ori
+(verify_owner + db.get pentru recipient) plus un INSERT condiționat — fără
+o limită separată de cea globală, acest endpoint putea fi bombardat mult
+mai des decât orice utilizator legitim ar avea motiv să-l apeleze.
 """
 from fastapi import APIRouter, HTTPException, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,6 +18,7 @@ from ..core.security import validate_full_id
 from ..services.identity import verify_owner
 from ..services.delivery import deliver_or_queue
 from ..models.user import User
+from ..middleware.rate_limiter import strict_rate_limit
 
 router = APIRouter(prefix="/messages", tags=["messages"])
 
@@ -54,7 +60,7 @@ class SendMessageRequest(BaseModel):
         return v
 
 
-@router.post("/send")
+@router.post("/send", dependencies=[Depends(strict_rate_limit)])
 async def send_message(req: SendMessageRequest, db: AsyncSession = Depends(get_db)):
     if req.sender_id == req.recipient_id:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="CANNOT_MESSAGE_SELF")
