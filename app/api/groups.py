@@ -4,6 +4,12 @@ Grupuri cu control granular al permisiunilor.
 Aceleași reguli ca la contacte individuale — cerința ta "la fel și cu grup":
 crearea/alăturarea cer (id, username) verificat pentru inițiator, iar
 alăturarea cere (display_id de grup, nume de grup exact), nu doar 7 caractere.
+
+/join primește rate limiting strict, ca și /users/resolve: e vulnerabil
+aceluiași tip de enumerare (încercări repetate de display_id + nume exact
+pentru a găsi un grup existent), iar fiecare încercare atinge DB-ul cu un
+SELECT indiferent de rezultat. /create nu primește limita strictă — e
+apelat rar (o dată per grup), deja acoperit adecvat de limita globală.
 """
 from fastapi import APIRouter, HTTPException, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +20,7 @@ from ..core.database import get_db
 from ..core.security import validate_full_id, validate_username_format
 from ..services.identity import verify_owner
 from ..models.group import Group, group_members
+from ..middleware.rate_limiter import strict_rate_limit
 import secrets
 import string
 
@@ -112,7 +119,7 @@ async def create_group(req: CreateGroupRequest, db: AsyncSession = Depends(get_d
     return {"group_id": group_id, "display_id": group_id[:7], "name": req.name}
 
 
-@router.post("/join")
+@router.post("/join", dependencies=[Depends(strict_rate_limit)])
 async def join_group(req: JoinGroupRequest, db: AsyncSession = Depends(get_db)):
     """Alătură-te unui grup cunoscând display_id-ul (7 caractere) ȘI numele
     exact al grupului — aceeași protecție împotriva coliziunilor de prefix
