@@ -11,8 +11,18 @@ jobs:
   build-android:
     runs-on: ubuntu-latest
 
+    # Scriere explicită necesară pentru pasul de commit-back al
+    # package-lock.json (least privilege — declarat, nu presupus implicit).
+    permissions:
+      contents: write
+
     steps:
       - uses: actions/checkout@v4
+        with:
+          # token implicit e suficient pentru push pe același repo, dar
+          # fetch-depth: 0 nu e necesar aici (nu avem nevoie de istoric
+          # complet) — păstrat implicit (shallow clone), mai rapid.
+          persist-credentials: true
 
       - uses: actions/setup-node@v4
         with:
@@ -24,22 +34,62 @@ jobs:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
-      # Instalare curată, fără cache stale: package-lock.json e sursa
-      # unică de adevăr pentru versiuni (fixate exact în package.json),
-      # deci `npm ci` e corect aici — mai rapid și mai determinist decât
-      # `npm install`, și eșuează explicit dacă lock-ul nu se potrivește
-      # cu package.json, în loc să rezolve silențios altă versiune.
-      - name: Instalare dependențe (curat, determinist)
+      # Responsabilitate unică: garantează existența unui package-lock.json
+      # valid și sincronizat cu package.json. Nu instalează el însuși
+      # dependențele pentru build — doar pregătește terenul pentru pasul
+      # următor, care poate atunci folosi mereu `npm ci` (determinist).
+      #
+      # Idempotent: dacă lock-ul există deja (cazul normal, după primul
+      # run reușit), sare direct fără muncă suplimentară.
+      - name: Asigură package-lock.json
+        working-directory: mobile
+        run: |
+          if [ -f package-lock.json ]; then
+            echo "package-lock.json există deja — verific sincronizarea cu package.json"
+            if npm ci --dry-run > /dev/null 2>&1; then
+              echo "Lock sincronizat, nimic de regenerat."
+              exit 0
+            fi
+            echo "Lock desincronizat cu package.json — regenerez."
+          else
+            echo "package-lock.json lipsește — generez pentru prima dată."
+          fi
+
+          npm install
+
+          echo "lockfile_changed=true" >> "$GITHUB_ENV"
+
+      # Commit-back automat, doar dacă fișierul chiar s-a schimbat (gardă
+      # explicită cu git diff --quiet — evită commit-uri goale). [skip ci]
+      # în mesaj previne o buclă infinită de re-declanșare a acestui
+      # workflow de către propriul lui commit.
+      - name: Persistă package-lock.json regenerat
+        if: env.lockfile_changed == 'true'
+        working-directory: mobile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- package-lock.json; then
+            echo "Nicio schimbare reală în lock, nu fac commit."
+          else
+            git add package-lock.json
+            git commit -m "chore: regenerează package-lock.json [skip ci]"
+            git push
+          fi
+
+      # Instalare determinstă: din acest punct, package-lock.json e
+      # garantat prezent și sincronizat (fie exista deja, fie a fost
+      # regenerat mai sus) — npm ci respectă strict versiunile din lock,
+      # eșuând zgomotos la orice discrepanță, în loc să rezolve silențios
+      # o versiune diferită.
+      - name: Instalare dependențe (determinist)
         working-directory: mobile
         run: npm ci
 
-      # Verificare explicită ÎNAINTE de a trimite build-ul la EAS.
-      # expo-doctor detectă exact clasa de bug care a cauzat eșecul
-      # anterior (compileSdkVersion is not specified / expo-modules-
-      # autolinking): versiuni de pachete Expo nesincronizate cu SDK-ul
-      # declarat. A rula asta AICI, nu după ce EAS Build a consumat deja
-      # minute de cloud compute, e diferența dintre un feedback loop de
-      # 30 de secunde și unul de 5-10 minute.
+      # Verificare explicită ÎNAINTE de a trimite build-ul la EAS: prinde
+      # discrepanțe de versiuni SDK Expo în ~30 secunde, nu după minute de
+      # build cloud eșuat (cauza documentată a erorii anterioare
+      # "compileSdkVersion is not specified").
       - name: Verificare compatibilitate SDK (expo-doctor)
         working-directory: mobile
         run: |
