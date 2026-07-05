@@ -14,6 +14,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import WelcomeScreen from './ecrane/WelcomeScreen';
 import ChatsScreen from './ecrane/ChatsScreen';
 import ChatScreen from './ecrane/ChatScreen';
+import SettingsScreen from './ecrane/SettingsScreen';
 
 const Stack = createNativeStackNavigator();
 const DONATION_KEY = 'last_donation_prompt';
@@ -46,6 +47,7 @@ export default function App() {
         <Stack.Screen name="Welcome" component={WelcomeScreen} options={{ headerShown: false }} />
         <Stack.Screen name="Chats" component={ChatsScreen} options={{ title: 'Astran' }} />
         <Stack.Screen name="Chat" component={ChatScreen} />
+        <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: 'Setări' }} />
       </Stack.Navigator>
 
       <Modal visible={showDonation} transparent animationType="fade">
