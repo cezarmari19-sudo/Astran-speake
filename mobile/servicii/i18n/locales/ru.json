@@ -1,0 +1,65 @@
+{
+  "language": {
+    "selectTitle": "Выберите язык",
+    "selectSubtitle": "Вы можете изменить это в любое время в настройках",
+    "continue": "Продолжить"
+  },
+  "welcome": {
+    "title": "Astran",
+    "subtitle": "Приватные и защищённые сообщения",
+    "usernamePlaceholder": "Выберите имя (макс. {{maxLength}} символов)",
+    "createAccount": "Создать аккаунт",
+    "usernameInvalidTitle": "Неверное имя",
+    "usernameInvalidMessage": "Имя должно содержать от {{min}} до {{max}} символов",
+    "internalErrorTitle": "Внутренняя ошибка",
+    "internalErrorMessage": "Не удалось создать идентификатор. Перезапустите приложение и попробуйте снова.",
+    "networkErrorTitle": "Ошибка",
+    "networkErrorMessage": "Проблема с подключением. Проверьте интернет и попробуйте снова."
+  },
+  "chats": {
+    "headerTitle": "Astran",
+    "idLabel": "ID: {{id}}",
+    "addContactIdPlaceholder": "ID ({{length}} символов)",
+    "addContactUsernamePlaceholder": "Имя пользователя",
+    "emptyList": "Пока нет контактов. Добавьте по ID и имени.",
+    "invalidInputTitle": "Неверные данные",
+    "invalidInputIdLength": "ID должен содержать ровно {{length}} символов",
+    "invalidInputUsernameLength": "Имя должно содержать от 1 до {{max}} символов",
+    "contactExistsTitle": "Контакт уже существует",
+    "contactExistsMessage": "Этот контакт уже добавлен",
+    "notFoundTitle": "Не найдено",
+    "notFoundMessage": "Пользователь с таким ID и именем не найден",
+    "genericErrorTitle": "Ошибка",
+    "loadErrorMessage": "Не удалось загрузить локальные данные. Перезапустите приложение.",
+    "storageLoadErrorMessage": "Не удалось загрузить локальные данные. Перезапустите приложение."
+  },
+  "chat": {
+    "inputPlaceholder": "Сообщение...",
+    "statusSending": "отправка…",
+    "statusFailed": "⚠️ ошибка — нажмите для повтора",
+    "decryptionFailedMessage": "⚠️ Не удалось расшифровать сообщение (возможно, повреждено).",
+    "loadErrorMessage": "⚠️ Ошибка загрузки переписки. Перезапустите приложение."
+  },
+  "settings": {
+    "headerTitle": "Настройки",
+    "languageSectionTitle": "Язык",
+    "identitySectionTitle": "Как работает ваш идентификатор",
+    "identityExplanation1": "В Astran нет аккаунтов с паролем. Ваш идентификатор (20 секретных символов и ключ шифрования) существует только на этом телефоне.",
+    "identityExplanation2": "Код из 7 символов на главном экране публичный — вы делитесь им только для того, чтобы вас добавили в контакты или в группу. Он не заменяет пароль и не позволяет никому подключиться к вашему идентификатору.",
+    "identityWarning": "Если вы удалите приложение или сбросите данные ниже, идентификатор, контакты и сообщения будут потеряны навсегда. Восстановление с другого телефона невозможно.",
+    "dangerZoneTitle": "Опасная зона",
+    "resetButton": "Удалить идентификатор и начать заново",
+    "resetConfirmTitle": "Удалить идентификатор?",
+    "resetConfirmMessage": "Вы навсегда потеряете: идентификатор этого телефона, все контакты и все сообщения. Восстановление невозможно — нет пароля или аккаунта на сервере, к которому можно вернуться.",
+    "resetConfirmCancel": "Отмена",
+    "resetConfirmContinue": "Продолжить",
+    "resetFinalConfirmTitle": "Вы абсолютно уверены?",
+    "resetFinalConfirmMessage": "Это действие необратимо.",
+    "resetFinalConfirmButton": "Да, удалить всё",
+    "resetErrorTitle": "Ошибка",
+    "resetErrorMessage": "Удаление данных частично не удалось. Перезапустите приложение и попробуйте снова."
+  },
+  "common": {
+    "cancel": "Отмена"
+  }
+}
