@@ -4,15 +4,42 @@ import {
   Alert, ActivityIndicator, ScrollView
 } from 'react-native';
 import { resetAllData } from '../servicii/stocare';
+import { useTranslation } from '../i18n';
 
 /**
- * Ecran de setări minimal, cu o singură responsabilitate: reset complet
- * al identității locale (SRP — nu adăugăm alte setări aici până nu apare
- * o nevoie reală; a anticipa "poate mai adăugăm ceva" ar fi peste-inginerie
- * prematură pentru un ecran care momentan are un singur scop clar).
+ * Etichete afișate mereu în propria lor limbă (nu prin t()) — la fel ca
+ * pe LanguageScreen, un buton de limbă trebuie recunoscut vizual de
+ * utilizator indiferent de limba curent activă a aplicației. Dacă un
+ * utilizator vorbitor de germană ajunge accidental cu aplicația în rusă,
+ * tot trebuie să poată recunoaște și apăsa "Deutsch".
+ */
+const NATIVE_LANGUAGE_NAMES = Object.freeze({
+  en: 'English',
+  ro: 'Română',
+  de: 'Deutsch',
+  ru: 'Русский',
+});
+
+/**
+ * Ecran de setări cu două responsabilități clare (SRP la nivel de secțiune,
+ * nu de fișier — ambele sunt suficient de mici încât separarea în fișiere
+ * distincte ar fi peste-inginerie): schimbarea limbii și reset complet al
+ * identității.
  */
 export default function SettingsScreen({ navigation }) {
+  const { t, locale, changeLocale, supportedLocales } = useTranslation();
   const [resetting, setResetting] = useState(false);
+  const [changingLocale, setChangingLocale] = useState(false);
+
+  const handleLanguageChange = useCallback(async (newLocale) => {
+    if (changingLocale || newLocale === locale) return;
+    setChangingLocale(true);
+    try {
+      await changeLocale(newLocale);
+    } finally {
+      setChangingLocale(false);
+    }
+  }, [changingLocale, locale, changeLocale]);
 
   const performReset = useCallback(async () => {
     if (resetting) return; // gardă explicită împotriva dublului tap
@@ -25,35 +52,28 @@ export default function SettingsScreen({ navigation }) {
       // navigare: fără asta, ecranele Chats/Chat ar putea rămâne
       // dedesubt în istoric, iar un gest de "back" ar readuce
       // utilizatorul la o conversație legată de o identitate care nu
-      // mai există — stare inconsistentă, potențial confuză sau chiar
-      // eronată dacă acel ecran ar încerca să cripteze/decripteze cu
-      // chei care tocmai au fost șterse.
+      // mai există.
       navigation.reset({
         index: 0,
         routes: [{ name: 'Welcome' }],
       });
     } catch (e) {
       console.error('Reset eșuat:', e);
-      Alert.alert(
-        'Eroare',
-        'Ștergerea datelor a eșuat parțial. Repornește aplicația și încearcă din nou.'
-      );
+      Alert.alert(t('settings.resetErrorTitle'), t('settings.resetErrorBody'));
       setResetting(false);
     }
     // Nu resetăm `resetting` pe ramura de succes: navigarea schimbă
-    // ecranul, componenta va fi demontată — resetarea stării ar fi
-    // muncă irosită și, în cazuri rare de navigare rapidă, ar putea
-    // declanșa un update pe o componentă deja demontată.
-  }, [resetting, navigation]);
+    // ecranul, componenta va fi demontată.
+  }, [resetting, navigation, t]);
 
   const confirmReset = useCallback(() => {
     Alert.alert(
-      'Șterge identitatea?',
-      'Vei pierde definitiv: identitatea acestui telefon, toate contactele și toate mesajele. Nu există recuperare — nu există parolă sau cont pe server care să țină locul acestor date.',
+      t('settings.resetConfirmTitle'),
+      t('settings.resetConfirmBody'),
       [
-        { text: 'Anulează', style: 'cancel' },
+        { text: t('settings.resetConfirmCancel'), style: 'cancel' },
         {
-          text: 'Continuă',
+          text: t('settings.resetConfirmContinue'),
           style: 'destructive',
           onPress: () => {
             // A doua confirmare, deliberat cu formulare diferită de prima
@@ -61,40 +81,48 @@ export default function SettingsScreen({ navigation }) {
             // prin ambele dialoguri fără ca utilizatorul să citească
             // efectiv al doilea mesaj.
             Alert.alert(
-              'Ești absolut sigur?',
-              'Această acțiune este ireversibilă.',
+              t('settings.resetFinalTitle'),
+              t('settings.resetFinalBody'),
               [
-                { text: 'Anulează', style: 'cancel' },
-                { text: 'Da, șterge tot', style: 'destructive', onPress: performReset },
+                { text: t('settings.resetFinalCancel'), style: 'cancel' },
+                { text: t('settings.resetFinalConfirm'), style: 'destructive', onPress: performReset },
               ]
             );
           },
         },
       ]
     );
-  }, [performReset]);
+  }, [performReset, t]);
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Cum funcționează identitatea ta</Text>
-        <Text style={styles.paragraph}>
-          Astran nu are conturi cu parolă. Identitatea ta (cele 20 de caractere secrete,
-          plus cheia de criptare) există doar pe acest telefon.
-        </Text>
-        <Text style={styles.paragraph}>
-          Codul de 7 caractere afișat pe ecranul principal este public — îl dai altcuiva
-          doar ca să te adauge ca și contact sau să te alăture unui grup. Nu ține locul
-          unei parole și nu permite nimănui să se conecteze la identitatea ta.
-        </Text>
-        <Text style={styles.paragraphWarning}>
-          Dacă ștergi aplicația sau resetezi datele de mai jos, identitatea, contactele
-          și mesajele se pierd definitiv. Nu există recuperare de pe alt telefon.
-        </Text>
+        <Text style={styles.sectionTitle}>{t('settings.howItWorksTitle')}</Text>
+        <Text style={styles.paragraph}>{t('settings.howItWorksParagraph1')}</Text>
+        <Text style={styles.paragraph}>{t('settings.howItWorksParagraph2')}</Text>
+        <Text style={styles.paragraphWarning}>{t('settings.howItWorksWarning')}</Text>
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Zonă periculoasă</Text>
+        <Text style={styles.sectionTitle}>{t('settings.languageSectionTitle')}</Text>
+        <View style={styles.languageList}>
+          {supportedLocales.map((code) => (
+            <TouchableOpacity
+              key={code}
+              style={[styles.languageOption, locale === code && styles.languageOptionSelected]}
+              onPress={() => handleLanguageChange(code)}
+              disabled={changingLocale}
+            >
+              <Text style={[styles.languageOptionText, locale === code && styles.languageOptionTextSelected]}>
+                {NATIVE_LANGUAGE_NAMES[code]}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>{t('settings.dangerZoneTitle')}</Text>
         <TouchableOpacity
           style={[styles.dangerButton, resetting && styles.dangerButtonDisabled]}
           onPress={confirmReset}
@@ -103,7 +131,7 @@ export default function SettingsScreen({ navigation }) {
           {resetting ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <Text style={styles.dangerButtonText}>Șterge identitatea și pornește din nou</Text>
+            <Text style={styles.dangerButtonText}>{t('settings.resetButton')}</Text>
           )}
         </TouchableOpacity>
       </View>
@@ -118,6 +146,17 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 16, fontWeight: 'bold', color: '#075E54', marginBottom: 12 },
   paragraph: { fontSize: 14, color: '#444', lineHeight: 21, marginBottom: 12 },
   paragraphWarning: { fontSize: 14, color: '#B71C1C', lineHeight: 21, fontWeight: '500' },
+  languageList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  languageOption: {
+    borderWidth: 1.5,
+    borderColor: '#ddd',
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  languageOptionSelected: { borderColor: '#075E54', backgroundColor: '#E8F5E9' },
+  languageOptionText: { fontSize: 15, color: '#333' },
+  languageOptionTextSelected: { color: '#075E54', fontWeight: 'bold' },
   dangerButton: {
     backgroundColor: '#B71C1C',
     borderRadius: 12,
