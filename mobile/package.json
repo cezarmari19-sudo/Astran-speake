@@ -10,6 +10,7 @@
     "expo-build-properties": "~0.12.5",
     "expo-crypto": "~13.0.2",
     "expo-secure-store": "~13.0.2",
+    "expo-localization": "~15.0.3",
     "react": "18.2.0",
     "react-native": "0.74.5",
     "@react-navigation/native": "^6.1.0",
@@ -19,7 +20,8 @@
     "@react-native-async-storage/async-storage": "1.23.1",
     "tweetnacl": "^1.0.3",
     "tweetnacl-util": "^0.15.1",
-    "react-native-get-random-values": "~1.11.0"
+    "react-native-get-random-values": "~1.11.0",
+    "i18n-js": "^4.4.3"
   },
   "devDependencies": {
     "@babel/core": "^7.24.0",
