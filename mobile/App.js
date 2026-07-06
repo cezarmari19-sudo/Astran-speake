@@ -7,14 +7,16 @@
 import 'react-native-get-random-values';
 
 import { useEffect, useState } from 'react';
-import { Modal, View, Text, Pressable, Linking, StyleSheet } from 'react-native';
+import { Modal, View, Text, Pressable, Linking, StyleSheet, ActivityIndicator } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import LanguageScreen from './ecrane/LanguageScreen';
 import WelcomeScreen from './ecrane/WelcomeScreen';
 import ChatsScreen from './ecrane/ChatsScreen';
 import ChatScreen from './ecrane/ChatScreen';
 import SettingsScreen from './ecrane/SettingsScreen';
+import { initializeLocale, hasConfirmedLocale, useTranslation } from './i18n';
 
 const Stack = createNativeStackNavigator();
 const DONATION_KEY = 'last_donation_prompt';
@@ -22,6 +24,27 @@ const INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 export default function App() {
   const [showDonation, setShowDonation] = useState(false);
+  // null = încă se determină; altfel numele exact al rutei de pornire.
+  // Separat explicit de un simplu "isBootstrapping" boolean, ca intenția
+  // să fie clară: nu doar "se încarcă ceva", ci concret "care ecran e
+  // cel corect de arătat primul".
+  const [initialRouteName, setInitialRouteName] = useState(null);
+  const { t } = useTranslation();
+
+  useEffect(() => {
+    // Bootstrap i18n ÎNAINTEA oricărei randări de conținut textual:
+    // initializeLocale() setează limba activă (persistată sau detectată)
+    // pe care useTranslation() din restul aplicației o va folosi imediat.
+    // hasConfirmedLocale() decide dacă utilizatorul a trecut deja prin
+    // LanguageScreen — dacă da, sărim direct la Welcome/Chats, altfel
+    // arătăm LanguageScreen o singură dată, la prima instalare.
+    const bootstrap = async () => {
+      await initializeLocale();
+      const confirmed = await hasConfirmedLocale();
+      setInitialRouteName(confirmed ? 'Welcome' : 'Language');
+    };
+    bootstrap();
+  }, []);
 
   useEffect(() => {
     const checkDonation = async () => {
@@ -41,22 +64,31 @@ export default function App() {
     checkDonation();
   }, []);
 
+  if (initialRouteName === null) {
+    // Fereastră scurtă (citire AsyncStorage) — ecran de încărcare minimal,
+    // nu un flash de UI netradusă sau de rută greșită.
+    return (
+      <View style={styles.bootstrapContainer}>
+        <ActivityIndicator size="large" color="#075E54" />
+      </View>
+    );
+  }
+
   return (
     <NavigationContainer>
-      <Stack.Navigator initialRouteName="Welcome">
+      <Stack.Navigator initialRouteName={initialRouteName}>
+        <Stack.Screen name="Language" component={LanguageScreen} options={{ headerShown: false }} />
         <Stack.Screen name="Welcome" component={WelcomeScreen} options={{ headerShown: false }} />
-        <Stack.Screen name="Chats" component={ChatsScreen} options={{ title: 'Astran' }} />
+        <Stack.Screen name="Chats" component={ChatsScreen} options={{ title: t('chats.title') }} />
         <Stack.Screen name="Chat" component={ChatScreen} />
-        <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: 'Setări' }} />
+        <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: t('settings.title') }} />
       </Stack.Navigator>
 
       <Modal visible={showDonation} transparent animationType="fade">
         <View style={styles.overlay}>
           <View style={styles.card}>
-            <Text style={styles.title}>Susține Astran Chat ☕</Text>
-            <Text style={styles.body}>
-              Astran Chat e gratuit și fără reclame. Dacă îți place, o donație mică ajută la menținerea serverului.
-            </Text>
+            <Text style={styles.title}>{t('donation.title')}</Text>
+            <Text style={styles.body}>{t('donation.body')}</Text>
             <Pressable
               style={styles.btn}
               onPress={() => {
@@ -64,10 +96,10 @@ export default function App() {
                 setShowDonation(false);
               }}
             >
-              <Text style={styles.btnText}>Donează ☕</Text>
+              <Text style={styles.btnText}>{t('donation.donateButton')}</Text>
             </Pressable>
             <Pressable onPress={() => setShowDonation(false)}>
-              <Text style={styles.skip}>Nu acum</Text>
+              <Text style={styles.skip}>{t('donation.skipButton')}</Text>
             </Pressable>
           </View>
         </View>
@@ -77,6 +109,12 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  bootstrapContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+  },
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.6)',
