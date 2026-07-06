@@ -5,24 +5,24 @@ import {
 } from 'react-native';
 import { findUser, ApiValidationError, ApiRequestError } from '../servicii/api';
 import { getContacts, saveContacts, getIdentity } from '../servicii/stocare';
+import { useTranslation } from '../i18n';
 
 const DISPLAY_ID_LENGTH = 7;
 const USERNAME_MAX_LENGTH = 10;
 
 /**
- * Validare pură, fără efecte secundare — identică ca regulă cu cea din
- * api.js (single source of truth ar fi ideal printr-un modul comun de
- * validare, dar la scara actuală a proiectului duplicarea a 2 reguli
- * simple e un cost acceptabil față de a introduce o dependență
- * cross-cutting suplimentară; de revizuit dacă regulile de validare cresc).
+ * Validare pură, fără efecte secundare — regulile de format sunt
+ * identice cu cele din api.js; mesajul de eroare, însă, e construit prin
+ * `t` (funcția de traducere), ca validarea să rămână agnostică de limbă
+ * dar mesajul afișat să respecte limba activă.
  */
-const validateContactInput = (displayId, username) => {
+const validateContactInput = (displayId, username, t) => {
   if (displayId.length !== DISPLAY_ID_LENGTH) {
-    return `ID-ul trebuie să aibă exact ${DISPLAY_ID_LENGTH} caractere`;
+    return t('chats.invalidIdLength', { length: DISPLAY_ID_LENGTH });
   }
   const trimmedUsername = username.trim();
   if (trimmedUsername.length < 1 || trimmedUsername.length > USERNAME_MAX_LENGTH) {
-    return `Numele trebuie să aibă între 1 și ${USERNAME_MAX_LENGTH} caractere`;
+    return t('chats.invalidUsernameLength', { min: 1, max: USERNAME_MAX_LENGTH });
   }
   return null;
 };
@@ -33,7 +33,7 @@ const validateContactInput = (displayId, username) => {
  * părinte — tastarea în input nu declanșează re-render al FlatList-ului
  * cu toate contactele.
  */
-function AddContactForm({ onAddContact }) {
+function AddContactForm({ onAddContact, t }) {
   const [displayIdInput, setDisplayIdInput] = useState('');
   const [usernameInput, setUsernameInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -41,9 +41,9 @@ function AddContactForm({ onAddContact }) {
   const handleSubmit = useCallback(async () => {
     if (submitting) return;
 
-    const validationError = validateContactInput(displayIdInput, usernameInput);
+    const validationError = validateContactInput(displayIdInput, usernameInput, t);
     if (validationError) {
-      Alert.alert('Date invalide', validationError);
+      Alert.alert(t('chats.invalidDataTitle'), validationError);
       return;
     }
 
@@ -55,13 +55,13 @@ function AddContactForm({ onAddContact }) {
     } finally {
       setSubmitting(false);
     }
-  }, [displayIdInput, usernameInput, submitting, onAddContact]);
+  }, [displayIdInput, usernameInput, submitting, onAddContact, t]);
 
   return (
     <View style={styles.searchBar}>
       <TextInput
         style={[styles.input, styles.inputId]}
-        placeholder={`ID (${DISPLAY_ID_LENGTH} caractere)`}
+        placeholder={t('chats.addContactIdPlaceholder')}
         value={displayIdInput}
         onChangeText={setDisplayIdInput}
         maxLength={DISPLAY_ID_LENGTH}
@@ -70,7 +70,7 @@ function AddContactForm({ onAddContact }) {
       />
       <TextInput
         style={[styles.input, styles.inputUsername]}
-        placeholder="Nume utilizator"
+        placeholder={t('chats.addContactUsernamePlaceholder')}
         value={usernameInput}
         onChangeText={setUsernameInput}
         maxLength={USERNAME_MAX_LENGTH}
@@ -89,6 +89,7 @@ function AddContactForm({ onAddContact }) {
 }
 
 export default function ChatsScreen({ navigation }) {
+  const { t } = useTranslation();
   const [contacts, setContacts] = useState([]);
   const [myUsername, setMyUsername] = useState('');
   const [myDisplayId, setMyDisplayId] = useState('');
@@ -111,20 +112,23 @@ export default function ChatsScreen({ navigation }) {
         // rețea) — semnalăm explicit, în loc să lăsăm ecranul gol fără
         // nicio explicație vizibilă utilizatorului.
         if (isMounted) {
-          Alert.alert('Eroare', 'Nu am putut încărca datele locale. Repornește aplicația.');
+          Alert.alert(t('chats.errorTitle'), t('chats.loadErrorBody'));
         }
       }
     };
 
     loadData();
     return () => { isMounted = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Buton de acces la Setări în header — plasat aici (nu ca
-  // navigation.setOptions inline la fiecare render) ca dependențele
-  // efectului să fie explicite și stabile.
+  // Buton de acces la Setări în header — dependențe explicite (navigation,
+  // t) ca titlul/iconul să rămână corecte dacă limba se schimbă cât timp
+  // utilizatorul e pe acest ecran (posibil: Settings -> schimbă limba ->
+  // back -> ChatsScreen ar trebui să reflecte noua limbă imediat).
   useEffect(() => {
     navigation.setOptions({
+      title: t('chats.title'),
       headerRight: () => (
         <TouchableOpacity
           onPress={() => navigation.navigate('Settings')}
@@ -135,7 +139,7 @@ export default function ChatsScreen({ navigation }) {
         </TouchableOpacity>
       ),
     });
-  }, [navigation]);
+  }, [navigation, t]);
 
   const handleAddContact = useCallback(async (displayId, username) => {
     try {
@@ -145,7 +149,7 @@ export default function ChatsScreen({ navigation }) {
         (c) => c.id === user.display_id || c.fullId === user.full_id
       );
       if (alreadyExists) {
-        Alert.alert('Contact existent', 'Acest contact e deja adăugat');
+        Alert.alert(t('chats.contactExistsTitle'), t('chats.contactExistsBody'));
         return;
       }
 
@@ -160,14 +164,14 @@ export default function ChatsScreen({ navigation }) {
       setContacts(updated);
     } catch (e) {
       if (e instanceof ApiValidationError) {
-        Alert.alert('Date invalide', e.message);
+        Alert.alert(t('chats.invalidDataTitle'), e.message);
       } else if (e instanceof ApiRequestError && e.status === 404) {
-        Alert.alert('Negăsit', 'Niciun utilizator cu acest ID și nume');
+        Alert.alert(t('chats.notFoundTitle'), t('chats.notFoundBody'));
       } else {
-        Alert.alert('Eroare', e.message || 'Probleme de conexiune');
+        Alert.alert(t('chats.errorTitle'), e.message || t('chats.connectionErrorBody'));
       }
     }
-  }, [contacts]);
+  }, [contacts, t]);
 
   const keyExtractor = useCallback((item) => item.id, []);
 
@@ -189,17 +193,17 @@ export default function ChatsScreen({ navigation }) {
   ), [navigation]);
 
   const listEmptyComponent = useMemo(() => (
-    <Text style={styles.empty}>Niciun contact. Adaugă după ID și nume.</Text>
-  ), []);
+    <Text style={styles.empty}>{t('chats.emptyList')}</Text>
+  ), [t]);
 
   return (
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.myName}>{myUsername}</Text>
-        <Text style={styles.myId}>ID: {myDisplayId}</Text>
+        <Text style={styles.myId}>{t('chats.idLabel', { id: myDisplayId })}</Text>
       </View>
 
-      <AddContactForm onAddContact={handleAddContact} />
+      <AddContactForm onAddContact={handleAddContact} t={t} />
 
       <FlatList
         data={contacts}
