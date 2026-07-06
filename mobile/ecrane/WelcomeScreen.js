@@ -7,28 +7,32 @@ import { registerUser } from '../servicii/api';
 import { saveIdentity, getIdentity } from '../servicii/stocare';
 import { generateKeyPair } from '../servicii/crypto';
 import { generateSecureId } from '../servicii/idUtils';
+import { useTranslation } from '../i18n';
 
 const USERNAME_MIN_LENGTH = 1;
 const USERNAME_MAX_LENGTH = 10;
 
 /**
  * Validare pură, fără efecte secundare — separată de handler-ul de UI ca
- * să poată fi testată independent și reutilizată (ex: validare live pe
- * TextInput în viitor, fără duplicare de reguli).
+ * să poată fi testată independent și reutilizată. Mesajul de eroare e
+ * construit prin funcția de traducere `t` primită ca parametru, nu
+ * hardcodat — validarea rămâne agnostică de limbă, dar mesajul afișat
+ * respectă limba activă a utilizatorului.
  */
-const validateUsername = (rawUsername) => {
+const validateUsername = (rawUsername, t) => {
   const trimmed = rawUsername.trim();
   if (trimmed.length < USERNAME_MIN_LENGTH || trimmed.length > USERNAME_MAX_LENGTH) {
     return {
       valid: false,
       trimmed,
-      error: `Numele trebuie să aibă între ${USERNAME_MIN_LENGTH} și ${USERNAME_MAX_LENGTH} caractere`,
+      error: t('welcome.invalidUsernameLength', { min: USERNAME_MIN_LENGTH, max: USERNAME_MAX_LENGTH }),
     };
   }
   return { valid: true, trimmed, error: null };
 };
 
 export default function WelcomeScreen({ navigation }) {
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [username, setUsername] = useState('');
@@ -65,9 +69,9 @@ export default function WelcomeScreen({ navigation }) {
     // lente).
     if (creating) return;
 
-    const { valid, trimmed, error } = validateUsername(username);
+    const { valid, trimmed, error } = validateUsername(username, t);
     if (!valid) {
-      Alert.alert('Nume invalid', error);
+      Alert.alert(t('welcome.invalidUsernameTitle'), error);
       return;
     }
 
@@ -82,7 +86,7 @@ export default function WelcomeScreen({ navigation }) {
     } catch (e) {
       // Eșec la generare locală (fără rețea implicată) — mesaj distinct,
       // ca utilizatorul să nu creadă că e o problemă de conexiune.
-      Alert.alert('Eroare internă', 'Nu s-a putut genera identitatea. Repornește aplicația și încearcă din nou.');
+      Alert.alert(t('welcome.internalErrorTitle'), t('welcome.internalErrorBody'));
       setLoading(false);
       setCreating(false);
       return;
@@ -91,7 +95,7 @@ export default function WelcomeScreen({ navigation }) {
     try {
       const result = await registerUser(fullId, keyPair.publicKey, trimmed);
       if (!result?.display_id) {
-        throw new Error('Răspuns invalid de la server (lipsește display_id)');
+        throw new Error(t('welcome.invalidServerResponse'));
       }
       await saveIdentity(fullId, result.display_id, trimmed, keyPair.privateKey, keyPair.publicKey);
       navigation.replace('Chats');
@@ -100,11 +104,11 @@ export default function WelcomeScreen({ navigation }) {
       // muncă irosită și, în cazuri rare de fast-navigation, ar putea
       // declanșa un update pe o componentă deja demontată.
     } catch (e) {
-      Alert.alert('Eroare', e.message || 'Probleme de conexiune. Verifică internetul și încearcă din nou.');
+      Alert.alert(t('welcome.errorTitle'), e.message || t('welcome.connectionErrorBody'));
       setLoading(false);
       setCreating(false);
     }
-  }, [username, creating, navigation]);
+  }, [username, creating, navigation, t]);
 
   if (loading) return (
     <View style={styles.container}>
@@ -114,11 +118,11 @@ export default function WelcomeScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Astran</Text>
-      <Text style={styles.subtitle}>Mesagerie privată și securizată</Text>
+      <Text style={styles.title}>{t('welcome.title')}</Text>
+      <Text style={styles.subtitle}>{t('welcome.subtitle')}</Text>
       <TextInput
         style={styles.input}
-        placeholder={`Alege un nume (max ${USERNAME_MAX_LENGTH} caractere)`}
+        placeholder={t('welcome.usernamePlaceholder')}
         value={username}
         onChangeText={setUsername}
         maxLength={USERNAME_MAX_LENGTH}
@@ -130,7 +134,7 @@ export default function WelcomeScreen({ navigation }) {
         onPress={createAccount}
         disabled={creating}
       >
-        <Text style={styles.buttonText}>Creează cont</Text>
+        <Text style={styles.buttonText}>{t('welcome.createAccount')}</Text>
       </TouchableOpacity>
     </View>
   );
