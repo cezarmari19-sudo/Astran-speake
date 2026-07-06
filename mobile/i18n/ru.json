@@ -1,0 +1,76 @@
+{
+  "language": {
+    "title": "Выберите язык",
+    "subtitle": "Вы можете изменить это позже в настройках",
+    "continue": "Продолжить"
+  },
+  "welcome": {
+    "title": "Astran",
+    "subtitle": "Приватные и безопасные сообщения",
+    "usernamePlaceholder": "Выберите имя (макс. 10 символов)",
+    "createAccount": "Создать аккаунт",
+    "invalidUsernameTitle": "Неверное имя",
+    "invalidUsernameLength": "Имя должно содержать от {{min}} до {{max}} символов",
+    "internalErrorTitle": "Внутренняя ошибка",
+    "internalErrorBody": "Не удалось создать личность. Перезапустите приложение и попробуйте снова.",
+    "invalidServerResponse": "Неверный ответ сервера (отсутствует display_id)",
+    "errorTitle": "Ошибка",
+    "connectionErrorBody": "Проблема с подключением. Проверьте интернет и попробуйте снова."
+  },
+  "chats": {
+    "title": "Astran",
+    "idLabel": "ID: {{id}}",
+    "addContactIdPlaceholder": "ID (7 символов)",
+    "addContactUsernamePlaceholder": "Имя пользователя",
+    "invalidDataTitle": "Неверные данные",
+    "invalidIdLength": "ID должен содержать ровно {{length}} символов",
+    "invalidUsernameLength": "Имя должно содержать от {{min}} до {{max}} символов",
+    "contactExistsTitle": "Контакт уже существует",
+    "contactExistsBody": "Этот контакт уже добавлен",
+    "notFoundTitle": "Не найдено",
+    "notFoundBody": "Пользователь с таким ID и именем не найден",
+    "errorTitle": "Ошибка",
+    "connectionErrorBody": "Проблема с подключением",
+    "loadErrorBody": "Не удалось загрузить локальные данные. Перезапустите приложение.",
+    "emptyList": "Пока нет контактов. Добавьте по ID и имени."
+  },
+  "chat": {
+    "inputPlaceholder": "Сообщение...",
+    "sendingStatus": "отправка…",
+    "failedStatus": "⚠️ не удалось — нажмите для повтора",
+    "decryptionFailedMessage": "⚠️ Не удалось расшифровать сообщение (возможно, повреждено).",
+    "loadErrorMessage": "⚠️ Ошибка загрузки переписки. Перезапустите приложение."
+  },
+  "settings": {
+    "title": "Настройки",
+    "howItWorksTitle": "Как работает ваша личность",
+    "howItWorksParagraph1": "У Astran нет аккаунтов с паролем. Ваша личность (20 секретных символов и ключ шифрования) существует только на этом телефоне.",
+    "howItWorksParagraph2": "Код из 7 символов на главном экране публичный — вы делитесь им только для того, чтобы другие могли добавить вас в контакты или пригласить в группу. Он не заменяет пароль и не позволяет никому войти в вашу личность.",
+    "howItWorksWarning": "Если вы удалите приложение или сбросите данные ниже, ваша личность, контакты и сообщения будут потеряны навсегда. Восстановление с другого телефона невозможно.",
+    "languageSectionTitle": "Язык",
+    "dangerZoneTitle": "Опасная зона",
+    "resetButton": "Удалить личность и начать заново",
+    "resetConfirmTitle": "Удалить личность?",
+    "resetConfirmBody": "Вы навсегда потеряете: личность этого телефона, все контакты и все сообщения. Восстановление невозможно — нет пароля или серверного аккаунта, хранящего эти данные.",
+    "resetConfirmCancel": "Отмена",
+    "resetConfirmContinue": "Продолжить",
+    "resetFinalTitle": "Вы абсолютно уверены?",
+    "resetFinalBody": "Это действие необратимо.",
+    "resetFinalCancel": "Отмена",
+    "resetFinalConfirm": "Да, удалить всё",
+    "resetErrorTitle": "Ошибка",
+    "resetErrorBody": "Удаление данных частично не удалось. Перезапустите приложение и попробуйте снова."
+  },
+  "donation": {
+    "title": "Поддержите Astran Chat ☕",
+    "body": "Astran Chat бесплатен и без рекламы. Если вам нравится приложение, небольшое пожертвование поможет содержать сервер.",
+    "donateButton": "Пожертвовать ☕",
+    "skipButton": "Не сейчас"
+  },
+  "languages": {
+    "en": "English",
+    "ro": "Română",
+    "de": "Deutsch",
+    "ru": "Русский"
+  }
+}
