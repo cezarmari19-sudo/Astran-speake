@@ -1,0 +1,76 @@
+{
+  "language": {
+    "title": "Alege limba",
+    "subtitle": "Poți schimba asta mai târziu din Setări",
+    "continue": "Continuă"
+  },
+  "welcome": {
+    "title": "Astran",
+    "subtitle": "Mesagerie privată și securizată",
+    "usernamePlaceholder": "Alege un nume (max 10 caractere)",
+    "createAccount": "Creează cont",
+    "invalidUsernameTitle": "Nume invalid",
+    "invalidUsernameLength": "Numele trebuie să aibă între {{min}} și {{max}} caractere",
+    "internalErrorTitle": "Eroare internă",
+    "internalErrorBody": "Nu s-a putut genera identitatea. Repornește aplicația și încearcă din nou.",
+    "invalidServerResponse": "Răspuns invalid de la server (lipsește display_id)",
+    "errorTitle": "Eroare",
+    "connectionErrorBody": "Probleme de conexiune. Verifică internetul și încearcă din nou."
+  },
+  "chats": {
+    "title": "Astran",
+    "idLabel": "ID: {{id}}",
+    "addContactIdPlaceholder": "ID (7 caractere)",
+    "addContactUsernamePlaceholder": "Nume utilizator",
+    "invalidDataTitle": "Date invalide",
+    "invalidIdLength": "ID-ul trebuie să aibă exact {{length}} caractere",
+    "invalidUsernameLength": "Numele trebuie să aibă între {{min}} și {{max}} caractere",
+    "contactExistsTitle": "Contact existent",
+    "contactExistsBody": "Acest contact e deja adăugat",
+    "notFoundTitle": "Negăsit",
+    "notFoundBody": "Niciun utilizator cu acest ID și nume",
+    "errorTitle": "Eroare",
+    "connectionErrorBody": "Probleme de conexiune",
+    "loadErrorBody": "Nu am putut încărca datele locale. Repornește aplicația.",
+    "emptyList": "Niciun contact. Adaugă după ID și nume."
+  },
+  "chat": {
+    "inputPlaceholder": "Mesaj...",
+    "sendingStatus": "trimitere…",
+    "failedStatus": "⚠️ eșuat — atinge pentru reîncercare",
+    "decryptionFailedMessage": "⚠️ Un mesaj nu a putut fi decriptat (posibil corupt).",
+    "loadErrorMessage": "⚠️ Eroare la încărcarea conversației. Repornește aplicația."
+  },
+  "settings": {
+    "title": "Setări",
+    "howItWorksTitle": "Cum funcționează identitatea ta",
+    "howItWorksParagraph1": "Astran nu are conturi cu parolă. Identitatea ta (cele 20 de caractere secrete, plus cheia de criptare) există doar pe acest telefon.",
+    "howItWorksParagraph2": "Codul de 7 caractere afișat pe ecranul principal este public — îl dai altcuiva doar ca să te adauge ca și contact sau să te alăture unui grup. Nu ține locul unei parole și nu permite nimănui să se conecteze la identitatea ta.",
+    "howItWorksWarning": "Dacă ștergi aplicația sau resetezi datele de mai jos, identitatea, contactele și mesajele se pierd definitiv. Nu există recuperare de pe alt telefon.",
+    "languageSectionTitle": "Limbă",
+    "dangerZoneTitle": "Zonă periculoasă",
+    "resetButton": "Șterge identitatea și pornește din nou",
+    "resetConfirmTitle": "Șterge identitatea?",
+    "resetConfirmBody": "Vei pierde definitiv: identitatea acestui telefon, toate contactele și toate mesajele. Nu există recuperare — nu există parolă sau cont pe server care să țină locul acestor date.",
+    "resetConfirmCancel": "Anulează",
+    "resetConfirmContinue": "Continuă",
+    "resetFinalTitle": "Ești absolut sigur?",
+    "resetFinalBody": "Această acțiune este ireversibilă.",
+    "resetFinalCancel": "Anulează",
+    "resetFinalConfirm": "Da, șterge tot",
+    "resetErrorTitle": "Eroare",
+    "resetErrorBody": "Ștergerea datelor a eșuat parțial. Repornește aplicația și încearcă din nou."
+  },
+  "donation": {
+    "title": "Susține Astran Chat ☕",
+    "body": "Astran Chat e gratuit și fără reclame. Dacă îți place, o donație mică ajută la menținerea serverului.",
+    "donateButton": "Donează ☕",
+    "skipButton": "Nu acum"
+  },
+  "languages": {
+    "en": "English",
+    "ro": "Română",
+    "de": "Deutsch",
+    "ru": "Русский"
+  }
+}
