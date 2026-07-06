@@ -2,10 +2,17 @@ services:
   - type: web
     name: astran-server
     runtime: python
-    pythonVersion: "3.11.9"
-    buildCommand: pip install --upgrade pip && pip install --only-binary=:all: -r requirements.txt
-    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
+    # PYTHON_VERSION ca variabilă de mediu e metoda oficială curentă
+    # confirmată de documentația Render (2026) — cheia `pythonVersion` de
+    # nivel de serviciu NU mai e citită de platformă. Păstrăm și fișierul
+    # `.python-version` la rădăcina repo-ului ca a doua sursă de adevăr,
+    # redundantă intenționat: dacă serviciul de pe dashboard nu e
+    # resincronizat automat din acest fișier `render.yaml` (posibil dacă
+    # serviciul a fost creat manual înainte de a exista acest Blueprint),
+    # `.python-version` tot va fi respectat de builder-ul Python nativ.
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
       - key: DATABASE_URL
         fromDatabase:
           name: astran-db
@@ -14,6 +21,16 @@ services:
         generateValue: true
       - key: ENVIRONMENT
         value: production
+    # --only-binary=:all: forțează pip să refuze orice pachet care nu are
+    # wheel precompilat pentru platforma curentă — transformă un eșec de
+    # compilare Rust obscur (permisiuni, toolchain lipsă) într-un eșec
+    # clar și imediat de tip "no matching distribution found", ușor de
+    # diagnosticat. Combinat cu Python 3.12 fixat mai sus, acest flag nu
+    # ar trebui să mai declanșeze vreodată compilare din sursă, fiindcă
+    # toate pachetele din requirements.txt au wheel-uri publicate pentru
+    # 3.12 pe manylinux.
+    buildCommand: pip install --upgrade pip && pip install --only-binary=:all: -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
 
 databases:
   - name: astran-db
