@@ -1,0 +1,76 @@
+{
+  "language": {
+    "title": "Choose your language",
+    "subtitle": "You can change this later in Settings",
+    "continue": "Continue"
+  },
+  "welcome": {
+    "title": "Astran",
+    "subtitle": "Private and secure messaging",
+    "usernamePlaceholder": "Choose a name (max 10 characters)",
+    "createAccount": "Create account",
+    "invalidUsernameTitle": "Invalid name",
+    "invalidUsernameLength": "Name must be between {{min}} and {{max}} characters",
+    "internalErrorTitle": "Internal error",
+    "internalErrorBody": "Could not generate your identity. Restart the app and try again.",
+    "invalidServerResponse": "Invalid server response (missing display_id)",
+    "errorTitle": "Error",
+    "connectionErrorBody": "Connection problem. Check your internet and try again."
+  },
+  "chats": {
+    "title": "Astran",
+    "idLabel": "ID: {{id}}",
+    "addContactIdPlaceholder": "ID (7 characters)",
+    "addContactUsernamePlaceholder": "Username",
+    "invalidDataTitle": "Invalid data",
+    "invalidIdLength": "ID must be exactly {{length}} characters",
+    "invalidUsernameLength": "Name must be between {{min}} and {{max}} characters",
+    "contactExistsTitle": "Contact already exists",
+    "contactExistsBody": "This contact has already been added",
+    "notFoundTitle": "Not found",
+    "notFoundBody": "No user found with this ID and name",
+    "errorTitle": "Error",
+    "connectionErrorBody": "Connection problem",
+    "loadErrorBody": "Could not load local data. Restart the app.",
+    "emptyList": "No contacts yet. Add one by ID and name."
+  },
+  "chat": {
+    "inputPlaceholder": "Message...",
+    "sendingStatus": "sending…",
+    "failedStatus": "⚠️ failed — tap to retry",
+    "decryptionFailedMessage": "⚠️ A message could not be decrypted (possibly corrupted).",
+    "loadErrorMessage": "⚠️ Error loading conversation. Restart the app."
+  },
+  "settings": {
+    "title": "Settings",
+    "howItWorksTitle": "How your identity works",
+    "howItWorksParagraph1": "Astran has no password-based accounts. Your identity (the 20 secret characters, plus your encryption key) exists only on this phone.",
+    "howItWorksParagraph2": "The 7-character code shown on the main screen is public — you share it only so others can add you as a contact or join a group. It does not replace a password and does not let anyone log into your identity.",
+    "howItWorksWarning": "If you delete the app or reset the data below, your identity, contacts, and messages are permanently lost. There is no recovery from another phone.",
+    "languageSectionTitle": "Language",
+    "dangerZoneTitle": "Danger zone",
+    "resetButton": "Delete identity and start over",
+    "resetConfirmTitle": "Delete identity?",
+    "resetConfirmBody": "You will permanently lose: this phone's identity, all contacts, and all messages. There is no recovery — there is no password or server-side account holding this data.",
+    "resetConfirmCancel": "Cancel",
+    "resetConfirmContinue": "Continue",
+    "resetFinalTitle": "Are you absolutely sure?",
+    "resetFinalBody": "This action is irreversible.",
+    "resetFinalCancel": "Cancel",
+    "resetFinalConfirm": "Yes, delete everything",
+    "resetErrorTitle": "Error",
+    "resetErrorBody": "Data deletion failed partially. Restart the app and try again."
+  },
+  "donation": {
+    "title": "Support Astran Chat ☕",
+    "body": "Astran Chat is free and ad-free. If you like it, a small donation helps keep the server running.",
+    "donateButton": "Donate ☕",
+    "skipButton": "Not now"
+  },
+  "languages": {
+    "en": "English",
+    "ro": "Română",
+    "de": "Deutsch",
+    "ru": "Русский"
+  }
+}
