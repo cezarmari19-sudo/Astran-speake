@@ -75,8 +75,36 @@ export const getContacts = async () => {
   return data ? JSON.parse(data) : [];
 };
 
+// ─── Grupuri ──────────────────────────────────────────────────
+/**
+ * Grupurile se stochează separat de contacte (nu într-o listă unificată):
+ * structural sunt diferite (un grup are o listă de membri cu chei publice
+ * individuale, nu un singur `publicKey` ca un contact) — amestecarea lor
+ * ar forța UI-ul să facă verificări de tip (`if (item.members)`) peste
+ * tot unde acum iterează simplu peste contacte.
+ *
+ * Fiecare grup salvat local conține membrii SĂI (cu `fullId`+`publicKey`
+ * per membru) — necesar pentru fan-out: la trimiterea unui mesaj de grup,
+ * clientul criptează separat pentru fiecare membru, deci are nevoie de
+ * cheia publică a fiecăruia disponibilă local, nu doar id-ul lui.
+ */
+export const saveGroups = async (groups) => {
+  await AsyncStorage.setItem('groups', JSON.stringify(groups));
+};
+
+export const getGroups = async () => {
+  const data = await AsyncStorage.getItem('groups');
+  return data ? JSON.parse(data) : [];
+};
+
 // ─── Mesaje ───────────────────────────────────────────────────
 const MESSAGES_KEY_PREFIX = 'messages_';
+// Prefix distinct pentru mesajele de grup, ca să nu colizioneze cu cel de
+// contacte 1-la-1 — un contact și un grup ar putea, teoretic, avea id-uri
+// generate din același spațiu de caractere; prefixe diferite elimină orice
+// ambiguitate de cheie fără a impune vreo constrângere suplimentară pe
+// formatul id-urilor în sine.
+const GROUP_MESSAGES_KEY_PREFIX = 'group_messages_';
 
 export const saveMessages = async (contactId, messages) => {
   await AsyncStorage.setItem(`${MESSAGES_KEY_PREFIX}${contactId}`, JSON.stringify(messages));
@@ -87,37 +115,46 @@ export const getMessages = async (contactId) => {
   return data ? JSON.parse(data) : [];
 };
 
+export const saveGroupMessages = async (groupId, messages) => {
+  await AsyncStorage.setItem(`${GROUP_MESSAGES_KEY_PREFIX}${groupId}`, JSON.stringify(messages));
+};
+
+export const getGroupMessages = async (groupId) => {
+  const data = await AsyncStorage.getItem(`${GROUP_MESSAGES_KEY_PREFIX}${groupId}`);
+  return data ? JSON.parse(data) : [];
+};
+
 // ─── Reset complet ──────────────────────────────────────────────
 /**
- * Șterge identitatea, contactele ȘI toate mesajele salvate (per-contact),
- * readucând aplicația la starea exactă de "prima instalare".
+ * Șterge identitatea, contactele, grupurile ȘI toate mesajele salvate
+ * (per-contact și per-grup), readucând aplicația la starea exactă de
+ * "prima instalare".
  *
  * Decizie de produs explicită: reset-ul e total, nu parțial. Păstrarea
- * contactelor după ștergerea identității ar lăsa date "orfane" — contacte
- * legate de o identitate (full_id + private_key) care nu mai există, ceea
- * ce ar produce erori de criptare confuze dacă utilizatorul ar încerca să
- * trimită un mesaj din noua identitate către un contact salvat sub cea
- * veche (cheia publică a NOII identități nu a fost niciodată comunicată
- * acelui contact).
+ * contactelor/grupurilor după ștergerea identității ar lăsa date "orfane"
+ * — legate de o identitate (full_id + private_key) care nu mai există,
+ * ceea ce ar produce erori de criptare confuze dacă utilizatorul ar
+ * încerca să trimită un mesaj din noua identitate către un contact/grup
+ * salvat sub cea veche (cheia publică a NOII identități nu a fost
+ * niciodată comunicată acelor destinatari).
  *
  * Extras separat de `clearIdentity` (SRP): `clearIdentity` rămâne
- * responsabil strict de identitate și poate fi reutilizat izolat dacă
- * apare vreodată un flux diferit (ex. "regenerează identitatea, păstrează
- * contactele" — o decizie de produs distinctă, netratată aici). Această
- * funcție orchestrează toate ștergerile necesare pentru reset-ul total
- * cerut acum.
+ * responsabil strict de identitate. Această funcție orchestrează toate
+ * ștergerile necesare pentru reset-ul total cerut.
  *
  * Nu aruncă parțial: colectăm întâi toate cheile de mesaje existente
  * (getAllKeys + filtrare pe prefix, fiindcă AsyncStorage nu oferă un
- * index nativ al cheilor dinamice `messages_{contactId}`), apoi ștergem
- * totul într-un singur apel `multiRemove` alături de identitate și
- * contacte — minimizează numărul de operații I/O și reduce fereastra în
- * care starea ar putea rămâne parțial curățată dacă procesul e întrerupt
- * la mijloc (ex. aplicația e omorâtă de OS chiar în timpul reset-ului).
+ * index nativ al cheilor dinamice `messages_{id}`/`group_messages_{id}`),
+ * apoi ștergem totul într-un singur apel `multiRemove` alături de
+ * identitate, contacte și grupuri — minimizează numărul de operații I/O
+ * și reduce fereastra în care starea ar putea rămâne parțial curățată
+ * dacă procesul e întrerupt la mijloc.
  */
 export const resetAllData = async () => {
   const allKeys = await AsyncStorage.getAllKeys();
-  const messageKeys = allKeys.filter((key) => key.startsWith(MESSAGES_KEY_PREFIX));
+  const messageKeys = allKeys.filter(
+    (key) => key.startsWith(MESSAGES_KEY_PREFIX) || key.startsWith(GROUP_MESSAGES_KEY_PREFIX)
+  );
 
   await Promise.all([
     SecureStore.deleteItemAsync('full_id').catch(() => {}),
@@ -127,6 +164,7 @@ export const resetAllData = async () => {
       'username',
       'public_key',
       'contacts',
+      'groups',
       ...messageKeys,
     ]),
   ]);
