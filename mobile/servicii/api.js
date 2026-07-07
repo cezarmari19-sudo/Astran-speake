@@ -8,10 +8,20 @@
  *
  * Contractul cu backend-ul (verificat direct în app/api/*.py):
  * - GET  /users/resolve?display_id=&username=  (NU /users/{display_id} —
- *   acel endpoint a fost eliminat din motive de securitate, vezi
- *   app/api/users.py)
+ *   acel endpoint a fost eliminat din motive de securitate)
  * - POST /messages/send   cere sender_username (obligatoriu)
+ * - POST /groups/create   creează grup, admin devine primul membru
+ * - POST /groups/join     cere display_id (7 caractere) + numele EXACT al grupului
+ * - POST /messages/group/send   fan-out: un payload criptat separat per membru
  * - WS   /ws/{full_id}?username=   cere username ca query param obligatoriu
+ *
+ * Mesajele de eroare aruncate de acest modul NU sunt traduse aici — sunt
+ * mesaje tehnice/de diagnostic (pentru console.error/log). Ecranele
+ * consumatoare (WelcomeScreen, ChatsScreen, ChatScreen, GroupsScreen,
+ * GroupChatScreen) disting tipul de eroare (ApiValidationError vs
+ * ApiRequestError) și afișează mesaje traduse corespunzătoare prin
+ * useTranslation() — separarea e intenționată (SRP): acest strat nu are
+ * acces la limba activă a UI-ului și nu trebuie să aibă.
  */
 
 // ─── Configurare ────────────────────────────────────────────────
@@ -59,7 +69,7 @@ const parseResponse = async (res) => {
     // Render cold-start sau eroare 502/503 care returnează HTML în loc
     // de JSON — distinct de o eroare API reală, deci mesaj distinct.
     throw new ApiRequestError(
-      `Server indisponibil (${res.status}). Te rugăm așteaptă ~30s și încearcă din nou.`,
+      `Server indisponibil (${res.status}). Așteaptă ~30s și încearcă din nou.`,
       res.status
     );
   }
@@ -136,9 +146,8 @@ export const registerUser = async (fullId, publicKey, username) => {
 
 /**
  * Rezolvă un contact prin display_id (7 caractere publice) + username.
- * Ambele sunt obligatorii pe server (vezi comentariul din users.py: fără
- * username, oricine cu cele 7 caractere putea obține full_id-ul oricui —
- * exact vulnerabilitatea eliminată în auditul anterior).
+ * Ambele sunt obligatorii pe server — fără username, oricine cu cele 7
+ * caractere ar putea obține full_id-ul oricui.
  */
 export const findUser = async (displayId, username) => {
   assert(isValidDisplayId(displayId), 'displayId trebuie să aibă exact 7 caractere alfanumerice');
@@ -152,10 +161,10 @@ export const findUser = async (displayId, username) => {
   return fetchWithRetry(`${HTTP_BASE_URL}/users/resolve?${params.toString()}`);
 };
 
-// ─── API: mesagerie ────────────────────────────────────────────────
+// ─── API: mesagerie 1-la-1 ──────────────────────────────────────────
 /**
  * Trimite un mesaj criptat. `senderUsername` e obligatoriu — folosit de
- * server pentru verify_owner() (vezi messages.py), nu doar cosmetic.
+ * server pentru verificarea proprietarului, nu doar cosmetic.
  *
  * Semnătură cu obiect named, nu parametri poziționali: elimină clasa de
  * bug "am inversat ordinea argumentelor" (ex: sender/recipient swapate),
@@ -177,19 +186,98 @@ export const sendMessage = async ({ senderId, senderUsername, recipientId, encry
   });
 };
 
+// ─── API: grupuri ───────────────────────────────────────────────────
+/**
+ * Creează un grup nou. `adminUsername` e verificat de server exact ca la
+ * mesaje 1-la-1 — dovedește proprietatea identității care creează grupul.
+ */
+export const createGroup = async ({ adminId, adminUsername, name, onlyAdminCanSend = false }) => {
+  assert(isValidFullId(adminId), 'adminId invalid');
+  assert(isValidUsername(adminUsername), 'adminUsername invalid');
+  assert(
+    typeof name === 'string' && name.trim().length >= 3 && name.trim().length <= 100,
+    'Numele grupului trebuie să aibă între 3 și 100 de caractere'
+  );
+
+  return postJson('/groups/create', {
+    admin_id: adminId,
+    admin_username: adminUsername.trim(),
+    name: name.trim(),
+    only_admin_can_send: !!onlyAdminCanSend,
+  });
+};
+
+/**
+ * Alătură-te unui grup existent prin display_id (7 caractere) + numele
+ * EXACT al grupului — aceeași protecție împotriva coliziunilor de prefix
+ * ca la adăugarea unui contact individual (vezi findUser).
+ */
+export const joinGroup = async ({ userId, userUsername, groupDisplayId, groupName }) => {
+  assert(isValidFullId(userId), 'userId invalid');
+  assert(isValidUsername(userUsername), 'userUsername invalid');
+  assert(isValidDisplayId(groupDisplayId), 'groupDisplayId trebuie să aibă exact 7 caractere alfanumerice');
+  assert(
+    typeof groupName === 'string' && groupName.trim().length >= 3,
+    'groupName invalid'
+  );
+
+  return postJson('/groups/join', {
+    user_id: userId,
+    user_username: userUsername.trim(),
+    group_display_id: groupDisplayId,
+    group_name: groupName.trim(),
+  });
+};
+
+/**
+ * Trimite un mesaj de grup: `deliveries` conține un payload criptat SEPARAT
+ * pentru fiecare membru (criptat de apelant cu cheia publică a acelui
+ * membru — vezi GroupChatScreen.js). Acest strat NU criptează nimic, doar
+ * transportă payload-urile deja criptate către server.
+ *
+ * Validarea de duplicate oglindește exact regula de pe server
+ * (SendGroupMessageRequest.validate_no_duplicate_recipients) — fail-fast
+ * local pe un bug de programare evident, fără să aștepte round-trip-ul
+ * ca server-ul să-l respingă.
+ */
+export const sendGroupMessage = async ({ senderId, senderUsername, groupId, deliveries }) => {
+  assert(isValidFullId(senderId), 'senderId invalid');
+  assert(isValidFullId(groupId), 'groupId invalid');
+  assert(isValidUsername(senderUsername), 'senderUsername invalid');
+  assert(Array.isArray(deliveries) && deliveries.length > 0, 'deliveries nu poate fi gol');
+
+  const recipientIds = deliveries.map((d) => d.recipientId);
+  assert(
+    new Set(recipientIds).size === recipientIds.length,
+    'deliveries conține recipientId duplicat'
+  );
+
+  for (const delivery of deliveries) {
+    assert(isValidFullId(delivery.recipientId), `recipientId invalid în deliveries: ${delivery.recipientId}`);
+    assert(
+      typeof delivery.encryptedPayload === 'string' && delivery.encryptedPayload.length > 0,
+      'encryptedPayload lipsă într-o intrare din deliveries'
+    );
+  }
+
+  return postJson('/messages/group/send', {
+    sender_id: senderId,
+    sender_username: senderUsername.trim(),
+    group_id: groupId,
+    deliveries: deliveries.map((d) => ({
+      recipient_id: d.recipientId,
+      encrypted_payload: d.encryptedPayload,
+    })),
+    message_type: 'text',
+  });
+};
+
 // ─── WebSocket ──────────────────────────────────────────────────────
 /**
  * Wrapper subțire peste WebSocket nativ. Extras ca funcție dedicată (nu
  * doar `new WebSocket(...)` inline la apelant) ca detaliile de protocol —
  * query param `username` obligatoriu, parsing JSON defensiv — să trăiască
  * într-un singur loc, testabil izolat de ecranele UI.
- *
- * Returnează instanța WebSocket brută (nu o abstracție proprie de tip
- * "connection manager" cu reconectare automată): la acest stadiu al
- * proiectului, a introduce retry/backoff pe WS ar fi complexitate
- * prematură fără un caz de test clar. Dacă Render free-tier cold-start
- * devine o problemă recurentă în producție, acesta e punctul de extensie
- * natural — fără să rescriem apelanții din ChatScreen.js.
  */
 export const connectWebSocket = ({ fullId, username, onMessage, onError, onClose, onOpen }) => {
   if (!isValidFullId(fullId)) {
