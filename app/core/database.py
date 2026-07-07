@@ -137,6 +137,11 @@ _SCHEMA_RECONCILIATIONS: tuple[tuple[str, str, str], ...] = (
         "username",
         "ALTER TABLE users ADD COLUMN username VARCHAR(10)",
     ),
+    (
+        "offline_messages",
+        "group_id",
+        "ALTER TABLE offline_messages ADD COLUMN group_id VARCHAR(20) REFERENCES groups(group_id) ON DELETE SET NULL",
+    ),
 )
 
 
