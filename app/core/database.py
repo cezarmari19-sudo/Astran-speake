@@ -110,18 +110,121 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
             await session.close()
 
 
+# ─── Reconciliere de schemă pentru coloane adăugate ulterior în modele ──
+#
+# Listă explicită, auditabilă manual, de coloane care au fost adăugate în
+# modelele ORM DUPĂ ce tabelele corespunzătoare fuseseră deja create într-un
+# mediu (de regulă producție). `create_all()` (mai jos) nu modifică
+# niciodată o tabelă existentă — creează doar tabele complet absente — deci
+# fără acest pas, o coloană nouă în model rămâne invizibilă pentru Postgres,
+# provocând `asyncpg.exceptions.UndefinedColumnError` la primul SELECT care
+# o referențiază.
+#
+# De ce o listă explicită și nu diff automat schemă-model->schemă-DB:
+# un diff automat ar reimplementa, parțial și fragil, exact ce face Alembic
+# corect și testat — pentru o singură coloană lipsă, complexitatea nu se
+# justifică (KISS). Lista rămâne mică intenționat: dacă evoluția schemei
+# devine frecventă, semnalul de a migra la Alembic e chiar creșterea
+# acestei liste peste 3-4 intrări.
+#
+# Format per intrare: (nume_tabelă, nume_coloană, clauză DDL pentru ALTER).
+# Coloana e adăugată NULL-abilă inițial (indiferent de `nullable=False` din
+# model) pentru rânduri deja existente fără valoare — apoi backfill-uită cu
+# valoarea implicită a modelului, ca rândurile vechi să rămână valide.
+_SCHEMA_RECONCILIATIONS: tuple[tuple[str, str, str], ...] = (
+    (
+        "users",
+        "username",
+        "ALTER TABLE users ADD COLUMN username VARCHAR(10)",
+    ),
+)
+
+
+async def _reconcile_schema_gaps(conn) -> None:
+    """
+    Adaugă defensiv coloanele din `_SCHEMA_RECONCILIATIONS` care lipsesc
+    dintr-o tabelă deja existentă, apoi le populează cu o valoare implicită
+    validă pentru rândurile vechi.
+
+    Idempotentă: verifică explicit existența coloanei via `inspect()`
+    înainte de orice `ALTER TABLE` — la restart-uri repetate (fiecare
+    redeploy pe Render rulează `init_db()` din nou), o coloană deja
+    reconciliată e recunoscută ca atare și săltată, fără eroare
+    "column already exists".
+
+    Nu face nimic pentru tabele complet absente: dacă tabela nu există,
+    `inspect(conn).has_table(...)` întoarce False, iar `create_all()`
+    (apelat imediat după, în `init_db`) o va crea deja cu schema completă
+    din model — reconcilierea nu are rol acolo.
+    """
+    from sqlalchemy import inspect, text
+
+    # NOTĂ: `inspect()` este sincron, iar `conn` aici e o `AsyncConnection` —
+    # de aceea fiecare verificare de mai jos trece explicit prin
+    # `conn.run_sync(lambda sync_conn: ...)`, nu prin `inspect(conn)` direct
+    # (care ar produce un inspector legat greșit de tipul de conexiune).
+    for table_name, column_name, alter_ddl in _SCHEMA_RECONCILIATIONS:
+        table_exists = await conn.run_sync(
+            lambda sync_conn, _table=table_name: inspect(sync_conn).has_table(_table)
+        )
+        if not table_exists:
+            continue
+
+        existing_columns = await conn.run_sync(
+            lambda sync_conn, _table=table_name: {
+                col["name"] for col in inspect(sync_conn).get_columns(_table)
+            }
+        )
+        if column_name in existing_columns:
+            continue
+
+        logger.warning(
+            "Coloană lipsă detectată: %s.%s — se aplică reconciliere de schemă.",
+            table_name,
+            column_name,
+        )
+        await conn.execute(text(alter_ddl))
+
+        if table_name == "users" and column_name == "username":
+            # Backfill pentru rândurile create înainte ca `username` să
+            # existe — valoarea implicită trebuie să coincidă cu
+            # `default="Anonim"` din User.username (models/user.py), ca
+            # rândurile vechi și cele noi să fie indistinctibile din
+            # perspectiva restului aplicației.
+            await conn.execute(
+                text("UPDATE users SET username = 'Anonim' WHERE username IS NULL")
+            )
+
+            # `ALTER COLUMN ... SET NOT NULL` e sintaxă specifică PostgreSQL
+            # — SQLite nu o suportă deloc (orice ALTER TABLE pe SQLite e
+            # limitat la ADD COLUMN/RENAME/DROP simple, fără modificare de
+            # constrângeri). Omis intenționat pe SQLite, nu doar "uitat":
+            # mediul de dezvoltare local pornește de regulă de la un fișier
+            # .db recreat de la zero, deci scenariul "coloană lipsă pe
+            # tabelă deja populată" e mult mai puțin relevant acolo — iar
+            # coloana rămâne oricum validă funcțional (NULL-abilă, cu
+            # valoarea implicită deja aplicată prin backfill-ul de mai sus).
+            if not _IS_SQLITE:
+                await conn.execute(
+                    text("ALTER TABLE users ALTER COLUMN username SET NOT NULL")
+                )
+
+        logger.info("Reconciliere aplicată cu succes: %s.%s", table_name, column_name)
+
+
 async def init_db() -> None:
     """
-    Creează schema la pornire, dacă nu există deja.
+    Creează schema la pornire, dacă nu există deja, apoi repară găuri de
+    schemă cunoscute pe tabele deja existente (vezi `_reconcile_schema_gaps`).
 
     Notă arhitecturală: pentru acest proiect (dezvoltare solo, fără terminal
-    local, deploy prin GitHub Actions/Render) `create_all()` e ales deliberat
-    în locul migrațiilor Alembic — schema e mică și stabilă, iar Alembic ar
-    adăuga o etapă manuală (generare + rulare migrație) greu de dus dintr-un
-    workflow bazat exclusiv pe GitHub web UI. Dacă schema începe să evolueze
-    des în producție (coloane noi pe users/messages cu date existente de
-    păstrat), `create_all()` nu va aplica acele schimbări pe un DB deja
-    existent — la acel moment merită migrat la Alembic.
+    local, deploy prin GitHub Actions/Render) `create_all()` + reconciliere
+    explicită sunt alese deliberat în locul migrațiilor Alembic — schema e
+    mică, iar Alembic ar adăuga o etapă manuală (generare + rulare migrație)
+    greu de dus dintr-un workflow bazat exclusiv pe GitHub web UI. Dacă
+    schema începe să evolueze des (mai multe coloane noi, redenumiri,
+    schimbări de tip pe date existente), acesta e punctul la care merită
+    migrat la Alembic — vezi comentariul de pe `_SCHEMA_RECONCILIATIONS`.
     """
     async with engine.begin() as conn:
         from ..models.group import Group  # noqa: F401
@@ -129,6 +232,8 @@ async def init_db() -> None:
         from ..models.user import User  # noqa: F401
 
         await conn.run_sync(Base.metadata.create_all)
+        await _reconcile_schema_gaps(conn)
+
     logger.info(
         "Schema bazei de date verificată/creată (%s)",
         "SQLite" if _IS_SQLITE else "PostgreSQL",
