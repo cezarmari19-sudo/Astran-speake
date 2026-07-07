@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from typing import Optional
 
 from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -30,6 +31,15 @@ class OfflineMessage(Base):
     encrypted_payload: Mapped[str] = mapped_column(Text, nullable=False)
     message_type: Mapped[str] = mapped_column(String(10), nullable=False, default="text")
     delivered: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Opțională (NULL = mesaj 1-la-1 obișnuit, comportament neschimbat).
+    # FK către groups.group_id cu SET NULL (nu CASCADE): dacă un grup e
+    # șters, mesajele offline încă în coadă pentru foștii membri nu trebuie
+    # să dispară silențios — rămân livrabile ca mesaje "orfane" de grup,
+    # iar clientul decide cum le afișează (sau pur și simplu expiră normal
+    # prin `expires_at`, ca orice alt mesaj).
+    group_id: Mapped[Optional[str]] = mapped_column(
+        String(20), ForeignKey("groups.group_id", ondelete="SET NULL"), nullable=True, index=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
