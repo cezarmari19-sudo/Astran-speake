@@ -85,4 +85,34 @@
   "groupChat": {
     "inputPlaceholder": "Nachricht an die Gruppe...",
     "sendingStatus": "wird gesendet…",
-    "failedStatus"
+    "failedStatus": "⚠️ fehlgeschlagen — zum Wiederholen tippen",
+    "decryptionFailedMessage": "⚠️ Eine Nachricht konnte nicht entschlüsselt werden (möglicherweise beschädigt).",
+    "loadErrorMessage": "⚠️ Fehler beim Laden der Gruppenunterhaltung. Starte die App neu.",
+    "unknownSender": "Unbekanntes Mitglied",
+    "onlyAdminCanSendNotice": "Nur der Administrator kann in dieser Gruppe Nachrichten senden.",
+    "missingMemberKeysWarning": "Die Nachricht konnte nicht an alle Mitglieder gesendet werden — einige sind nicht als lokale Kontakte gespeichert."
+  },
+  "settings": {
+    "headerTitle": "Einstellungen",
+    "title": "Einstellungen",
+    "languageSectionTitle": "Sprache",
+    "identitySectionTitle": "So funktioniert deine Identität",
+    "identityExplanation1": "Astran hat keine Konten mit Passwort. Deine Identität (die 20 geheimen Zeichen sowie der Verschlüsselungscode) existiert nur auf diesem Telefon.",
+    "identityExplanation2": "Der 7-stellige Code auf dem Hauptbildschirm ist öffentlich — du gibst ihn nur weiter, damit dich jemand als Kontakt hinzufügen oder einer Gruppe beitreten kann. Er ersetzt kein Passwort und ermöglicht niemandem, sich mit deiner Identität zu verbinden.",
+    "identityWarning": "Wenn du die App löschst oder die Daten unten zurücksetzt, gehen Identität, Kontakte und Nachrichten dauerhaft verloren. Es gibt keine Wiederherstellung von einem anderen Telefon.",
+    "dangerZoneTitle": "Gefahrenzone",
+    "resetButton": "Identität löschen und neu beginnen",
+    "resetConfirmTitle": "Identität löschen?",
+    "resetConfirmMessage": "Du verlierst dauerhaft: die Identität dieses Telefons, alle Kontakte und alle Nachrichten. Es gibt keine Wiederherstellung — kein Passwort und kein Server-Konto als Rückgriff.",
+    "resetConfirmCancel": "Abbrechen",
+    "resetConfirmContinue": "Weiter",
+    "resetFinalConfirmTitle": "Bist du dir absolut sicher?",
+    "resetFinalConfirmMessage": "Diese Aktion ist unwiderruflich.",
+    "resetFinalConfirmButton": "Ja, alles löschen",
+    "resetErrorTitle": "Fehler",
+    "resetErrorMessage": "Das Löschen der Daten ist teilweise fehlgeschlagen. Starte die App neu und versuche es erneut."
+  },
+  "common": {
+    "cancel": "Abbrechen"
+  }
+}
