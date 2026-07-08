@@ -130,13 +130,22 @@ export default function ChatsScreen({ navigation }) {
     navigation.setOptions({
       title: t('chats.title'),
       headerRight: () => (
-        <TouchableOpacity
-          onPress={() => navigation.navigate('Settings')}
-          style={styles.settingsBtn}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Text style={styles.settingsBtnText}>⚙️</Text>
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          <TouchableOpacity
+            onPress={() => navigation.navigate('Groups')}
+            style={styles.settingsBtn}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Text style={styles.settingsBtnText}>👥</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => navigation.navigate('Settings')}
+            style={styles.settingsBtn}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Text style={styles.settingsBtnText}>⚙️</Text>
+          </TouchableOpacity>
+        </View>
       ),
     });
   }, [navigation, t]);
@@ -220,6 +229,7 @@ const styles = StyleSheet.create({
   header: { backgroundColor: '#075E54', padding: 16 },
   myName: { color: '#fff', fontSize: 18, fontWeight: 'bold' },
   myId: { color: '#B2DFDB', fontSize: 12, marginTop: 2 },
+  headerActions: { flexDirection: 'row', alignItems: 'center' },
   settingsBtn: { paddingHorizontal: 8, paddingVertical: 4 },
   settingsBtnText: { fontSize: 20 },
   searchBar: { flexDirection: 'row', padding: 10, borderBottomWidth: 1, borderColor: '#eee', gap: 6 },
