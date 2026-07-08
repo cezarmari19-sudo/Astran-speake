@@ -15,6 +15,8 @@ import LanguageScreen from './ecrane/LanguageScreen';
 import WelcomeScreen from './ecrane/WelcomeScreen';
 import ChatsScreen from './ecrane/ChatsScreen';
 import ChatScreen from './ecrane/ChatScreen';
+import GroupsScreen from './ecrane/GroupsScreen';
+import GroupChatScreen from './ecrane/GroupChatScreen';
 import SettingsScreen from './ecrane/SettingsScreen';
 import { initializeLocale, hasConfirmedLocale, useTranslation } from './i18n';
 
@@ -81,6 +83,8 @@ export default function App() {
         <Stack.Screen name="Welcome" component={WelcomeScreen} options={{ headerShown: false }} />
         <Stack.Screen name="Chats" component={ChatsScreen} options={{ title: t('chats.title') }} />
         <Stack.Screen name="Chat" component={ChatScreen} />
+        <Stack.Screen name="Groups" component={GroupsScreen} options={{ title: t('groups.title') }} />
+        <Stack.Screen name="GroupChat" component={GroupChatScreen} />
         <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: t('settings.title') }} />
       </Stack.Navigator>
 
