@@ -194,7 +194,7 @@ async def _reconcile_schema_gaps(conn) -> None:
             # Backfill pentru rândurile create înainte ca `username` să
             # existe — valoarea implicită trebuie să coincidă cu
             # `default="Anonim"` din User.username (models/user.py), ca
-            # rândurile vechi și cele noi să fie indistinctibile din
+            # rândurile vechi și cele noi să rămână indistinctibile din
             # perspectiva restului aplicației.
             await conn.execute(
                 text("UPDATE users SET username = 'Anonim' WHERE username IS NULL")
@@ -215,6 +215,92 @@ async def _reconcile_schema_gaps(conn) -> None:
                 )
 
         logger.info("Reconciliere aplicată cu succes: %s.%s", table_name, column_name)
+
+
+# ─── Reconciliere de TIP pentru coloane existente cu tip/lungime greșită ──
+#
+# Diferă de `_SCHEMA_RECONCILIATIONS` de mai sus: acolo coloana LIPSEA
+# complet din tabelă. Aici coloana EXISTĂ, dar cu un tip incompatibil cu
+# modelul curent — de regulă rămas dintr-o versiune anterioară a modelului,
+# de dinainte ca `create_all()` să fi creat prima dată acea tabelă (schema
+# inițială a fost "înghețată" la acel moment; modificările ulterioare din
+# model nu se mai propagă automat, exact ca la coloanele lipsă).
+#
+# Caz concret care a motivat acest mecanism: `group_members.user_id` a
+# ajuns creată ca VARCHAR(1) în loc de VARCHAR(20) (probabil o coloană
+# boolean/enum de un caracter dintr-o iterație veche a modelului, la care
+# tabela `group_members` s-a creat prima dată). Rezultat în producție:
+# `asyncpg.exceptions.StringDataRightTruncationError: value too long for
+# type character varying(1)` la orice INSERT cu un full_id real (20 car.),
+# deci imposibil de creat sau alăturat la un grup.
+#
+# Format per intrare: (tabelă, coloană, lungime_varchar_așteptată, DDL).
+# `USING` e necesar pe PostgreSQL la îngustarea/lărgirea unui VARCHAR
+# existent cu date deja prezente — fără el, ALTER COLUMN TYPE eșuează dacă
+# tabela nu e goală.
+_SCHEMA_TYPE_FIXES: tuple[tuple[str, str, int, str], ...] = (
+    (
+        "group_members",
+        "user_id",
+        20,
+        "ALTER TABLE group_members ALTER COLUMN user_id TYPE VARCHAR(20) USING user_id::VARCHAR(20)",
+    ),
+)
+
+
+async def _reconcile_column_types(conn) -> None:
+    """
+    Corectează lungimea unei coloane VARCHAR existente dacă nu se potrivește
+    cu lungimea așteptată din `_SCHEMA_TYPE_FIXES`.
+
+    Idempotentă la fel ca `_reconcile_schema_gaps`: citește lungimea curentă
+    din `inspect()` și sare peste orice intrare deja corectă, deci rularea
+    repetată la fiecare redeploy nu produce ALTER-uri inutile sau erori.
+
+    Specifică PostgreSQL (`ALTER COLUMN ... TYPE ... USING ...`) — pe SQLite
+    coloanele VARCHAR nu impun o lungime la nivel de motor (SQLite ignoră
+    practic length-ul), deci trunchierea reprodusă în producție nu apare
+    acolo, iar acest pas e omis intenționat pe SQLite, nu doar uitat.
+    """
+    if _IS_SQLITE:
+        return
+
+    from sqlalchemy import inspect, text
+
+    for table_name, column_name, expected_length, alter_ddl in _SCHEMA_TYPE_FIXES:
+        table_exists = await conn.run_sync(
+            lambda sync_conn, _table=table_name: inspect(sync_conn).has_table(_table)
+        )
+        if not table_exists:
+            continue
+
+        columns = await conn.run_sync(
+            lambda sync_conn, _table=table_name: {
+                col["name"]: col["type"] for col in inspect(sync_conn).get_columns(_table)
+            }
+        )
+        column_type = columns.get(column_name)
+        if column_type is None:
+            continue  # coloana lipsește complet — nu e treaba acestui pas
+
+        current_length = getattr(column_type, "length", None)
+        if current_length == expected_length:
+            continue  # deja corectă, nimic de făcut
+
+        logger.warning(
+            "Tip de coloană greșit detectat: %s.%s are lungimea %s, se așteaptă %s — se aplică reconciliere.",
+            table_name,
+            column_name,
+            current_length,
+            expected_length,
+        )
+        await conn.execute(text(alter_ddl))
+        logger.info(
+            "Reconciliere de tip aplicată cu succes: %s.%s -> VARCHAR(%s)",
+            table_name,
+            column_name,
+            expected_length,
+        )
 
 
 async def init_db() -> None:
@@ -238,6 +324,7 @@ async def init_db() -> None:
 
         await conn.run_sync(Base.metadata.create_all)
         await _reconcile_schema_gaps(conn)
+        await _reconcile_column_types(conn)
 
     logger.info(
         "Schema bazei de date verificată/creată (%s)",
