@@ -96,7 +96,7 @@ export default function App() {
             <Pressable
               style={styles.btn}
               onPress={() => {
-                Linking.openURL('https://buymeacoffee.com/AstranAi');
+                Linking.openURL('https://ko-fi.com/astran8/tip');
                 setShowDonation(false);
               }}
             >
