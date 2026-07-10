@@ -59,7 +59,9 @@
     "resetFinalCancel": "Anulează",
     "resetFinalConfirm": "Da, șterge tot",
     "resetErrorTitle": "Eroare",
-    "resetErrorBody": "Ștergerea datelor a eșuat parțial. Repornește aplicația și încearcă din nou."
+    "resetErrorBody": "Ștergerea datelor a eșuat parțial. Repornește aplicația și încearcă din nou.",
+    "resetServerFailedTitle": "Date locale șterse",
+    "resetServerFailedBody": "Identitatea a fost ștearsă de pe acest telefon, dar nu am putut confirma ștergerea ei de pe server (probabil lipsă conexiune la internet)."
   },
   "donation": {
     "title": "Susține Astran Chat ☕",
