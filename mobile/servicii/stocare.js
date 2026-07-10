@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
+import { deleteAccount } from './api';
 
 // ─── Identitate ───────────────────────────────────────────────
 // full_id și private_key sunt secretele reale ale identității: full_id
@@ -149,8 +150,34 @@ export const getGroupMessages = async (groupId) => {
  * identitate, contacte și grupuri — minimizează numărul de operații I/O
  * și reduce fereastra în care starea ar putea rămâne parțial curățată
  * dacă procesul e întrerupt la mijloc.
+ *
+ * Ștergere pe server ÎNAINTE de ștergerea locală: dacă am șterge local
+ * întâi, iar cererea către server ar eșua (rețea căzută, Render în
+ * cold-start), am pierde fullId-ul definitiv — nu am mai avea NICIUN mod
+ * de a mai cere ștergerea acelei identități de pe server vreodată. Cu
+ * ordinea asta, dacă serverul nu răspunde, identitatea locală rămâne
+ * intactă și userul poate încerca din nou.
+ *
+ * Returnează { serverDeleted: boolean } ca apelantul (SettingsScreen) să
+ * poată alege ce arată userului dacă ștergerea pe server a eșuat — vezi
+ * comentariul din SettingsScreen.js.
  */
 export const resetAllData = async () => {
+  const fullId = await SecureStore.getItemAsync('full_id').catch(() => null);
+
+  let serverDeleted = true;
+  if (fullId) {
+    try {
+      await deleteAccount(fullId);
+    } catch (error) {
+      // Eșec de rețea/server — nu blocăm reset-ul local (userul tot vrea
+      // să-și șteargă datele de pe telefon acum), dar semnalăm mai departe
+      // ca ecranul să poată avertiza că identitatea ar putea încă exista
+      // pe server.
+      serverDeleted = false;
+    }
+  }
+
   const allKeys = await AsyncStorage.getAllKeys();
   const messageKeys = allKeys.filter(
     (key) => key.startsWith(MESSAGES_KEY_PREFIX) || key.startsWith(GROUP_MESSAGES_KEY_PREFIX)
@@ -168,4 +195,6 @@ export const resetAllData = async () => {
       ...messageKeys,
     ]),
   ]);
+
+  return { serverDeleted };
 };
