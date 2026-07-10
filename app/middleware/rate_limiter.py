@@ -9,7 +9,7 @@ Două limitatoare:
 - `rate_limiter` (global, din main.py) — plasă de siguranță generală.
 - `strict_limiter` — de aplicat explicit cu Depends(strict_rate_limit) pe
   /ws/{full_id}, /messages/send, /groups/create, /groups/join,
-  /users/resolve. Nu fiindcă full_id (62^20 combinații) ar fi ghicibil prin
+  /users/resolve, /users/me (DELETE). Nu fiindcă full_id (62^20 combinații) ar fi ghicibil prin
   brute-force — e computațional imposibil — ci fiindcă fiecare din aceste
   apeluri atinge DB-ul, și fără o limită separată cineva poate bombarda
   baza de date mult mai des decât orice utilizator legitim ar avea motiv.
