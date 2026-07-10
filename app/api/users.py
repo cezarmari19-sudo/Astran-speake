@@ -1,5 +1,5 @@
 """
-Înregistrare și rezolvare contact.
+Înregistrare, rezolvare contact și ștergere identitate.
 
 Endpoint-ul vechi GET /users/{display_id} returna full_id oricui știa doar
 cele 7 caractere publice — anula complet modelul de securitate. Înlocuit cu
@@ -11,6 +11,17 @@ combinații valide), iar fiecare încercare atinge DB-ul indiferent de
 rezultat. /register nu primește aceeași limită strictă — e apelat o
 singură dată per instalare de aplicație, iar o limită prea agresivă ar
 afecta legitim mai mulți utilizatori noi din spatele aceluiași NAT.
+
+DELETE /users/me: singurul secret real din tot sistemul e full_id-ul
+(20 caractere CSPRNG, niciodată expus public în întregime) — exact ca la
+WebSocket și /messages/send, cunoașterea lui full_id ESTE dovada de
+proprietate. Nu cerem și username, fiindcă username-ul e public (aflat
+prin /resolve) și n-ar adăuga nicio protecție reală; cererea lui ar da
+doar o falsă impresie de securitate suplimentară.
+Ștergerea e definitivă și cascadează prin ON DELETE CASCADE (vezi
+models/user.py, group.py, message.py): membership-urile din grupuri,
+grupurile unde era admin și mesajele offline sender/recipient dispar
+automat, fără cod suplimentar aici.
 """
 from fastapi import APIRouter, HTTPException, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -113,3 +124,38 @@ async def resolve_contact(
         username=match.username,
         public_key=match.public_key,
     )
+
+
+class DeleteAccountRequest(BaseModel):
+    full_id: str
+
+    @field_validator("full_id")
+    @classmethod
+    def validate_id(cls, v: str) -> str:
+        if not validate_full_id(v):
+            raise ValueError("full_id invalid: 20 caractere alfanumerice")
+        return v
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(strict_rate_limit)])
+async def delete_account(req: DeleteAccountRequest, db: AsyncSession = Depends(get_db)) -> None:
+    """Șterge definitiv identitatea de pe server, apelat când userul șterge
+    identitatea de pe telefon (reset local). După acest apel, serverul nu
+    mai are nicio urmă că full_id-ul a existat vreodată.
+
+    Autentificare: doar full_id-ul (secretul real, 20 caractere CSPRNG).
+    Nu există parolă sau semnătură în acest sistem — full_id joacă exact
+    acest rol peste tot (WebSocket, /messages/send). 204 indiferent dacă
+    ID-ul exista sau nu, ca să nu existe niciun semnal observabil din
+    exterior despre ce ID-uri sunt înregistrate (același motiv ca 404
+    identic la /resolve).
+    """
+    user = await db.get(User, req.full_id)
+    if user is not None:
+        await db.delete(user)
+        # Commit automat, făcut de get_db() după ce handler-ul returnează.
+        # CASCADE la nivel de DB elimină automat: membership-urile din
+        # group_members, grupurile unde era admin (și, prin cascadă
+        # secundară, membership-urile acelor grupuri) și mesajele offline
+        # unde era sender sau recipient.
+    return None
