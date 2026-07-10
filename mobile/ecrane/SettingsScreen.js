@@ -46,7 +46,7 @@ export default function SettingsScreen({ navigation }) {
 
     setResetting(true);
     try {
-      await resetAllData();
+      const { serverDeleted } = await resetAllData();
 
       // navigation.reset (nu .replace!) golește complet stiva de
       // navigare: fără asta, ecranele Chats/Chat ar putea rămâne
@@ -57,6 +57,13 @@ export default function SettingsScreen({ navigation }) {
         index: 0,
         routes: [{ name: 'Welcome' }],
       });
+
+      // Datele locale sunt oricum șterse la acest punct (irevocabil) —
+      // avertismentul e informativ, nu blocant, și apare DUPĂ navigare,
+      // ca userul să vadă întâi că reset-ul local a reușit.
+      if (!serverDeleted) {
+        Alert.alert(t('settings.resetServerFailedTitle'), t('settings.resetServerFailedBody'));
+      }
     } catch (e) {
       console.error('Reset eșuat:', e);
       Alert.alert(t('settings.resetErrorTitle'), t('settings.resetErrorBody'));
