@@ -59,7 +59,9 @@
     "resetFinalCancel": "Cancel",
     "resetFinalConfirm": "Yes, delete everything",
     "resetErrorTitle": "Error",
-    "resetErrorBody": "Data deletion failed partially. Restart the app and try again."
+    "resetErrorBody": "Data deletion failed partially. Restart the app and try again.",
+    "resetServerFailedTitle": "Local data deleted",
+    "resetServerFailedBody": "Your identity was deleted from this phone, but we couldn't confirm it was deleted from the server (likely no internet connection)."
   },
   "donation": {
     "title": "Support Astran Chat ☕",
