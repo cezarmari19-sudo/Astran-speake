@@ -62,6 +62,14 @@ const assert = (condition, message) => {
 const parseResponse = async (res) => {
   const raw = await res.text();
 
+  // 204 No Content (ex: DELETE /users/me) — nu există body de parsat, iar
+  // JSON.parse('') ar arunca eroare falsă de "server indisponibil". Un
+  // răspuns gol e valid doar dacă res.ok; altfel tratăm ca eroare mai jos.
+  if (raw.length === 0) {
+    if (res.ok) return null;
+    throw new ApiRequestError(`Eroare HTTP ${res.status}`, res.status);
+  }
+
   let data;
   try {
     data = JSON.parse(raw);
@@ -131,6 +139,17 @@ const postJson = (path, body, retryOptions) =>
     retryOptions
   );
 
+const deleteJson = (path, body, retryOptions) =>
+  fetchWithRetry(
+    `${HTTP_BASE_URL}${path}`,
+    {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+    retryOptions
+  );
+
 // ─── API: identitate ──────────────────────────────────────────────
 export const registerUser = async (fullId, publicKey, username) => {
   assert(isValidFullId(fullId), 'fullId trebuie să aibă exact 20 caractere alfanumerice');
@@ -159,6 +178,29 @@ export const findUser = async (displayId, username) => {
   });
 
   return fetchWithRetry(`${HTTP_BASE_URL}/users/resolve?${params.toString()}`);
+};
+
+/**
+ * Șterge definitiv identitatea de pe server. Apelată din resetAllData()
+ * (vezi stocare.js) ÎNAINTE de ștergerea locală din SecureStore — dacă am
+ * șterge local întâi și cererea de rețea ar eșua, am pierde fullId-ul și
+ * n-am mai putea cere ștergerea de pe server niciodată.
+ *
+ * Autentificare: doar fullId (singurul secret real din sistem, la fel ca
+ * la WebSocket și sendMessage — nu există parolă separată). Fără retry
+ * automat aici: dacă prima încercare eșuează din motive de rețea,
+ * resetAllData() decide explicit ce face mai departe (vezi acolo), nu
+ * vrem 3 reîncercări silențioase care întârzie un flux pe care userul îl
+ * așteaptă să fie rapid.
+ */
+export const deleteAccount = async (fullId) => {
+  assert(isValidFullId(fullId), 'fullId invalid pentru ștergere cont');
+
+  return deleteJson(
+    '/users/me',
+    { full_id: fullId },
+    { retries: 1 }
+  );
 };
 
 // ─── API: mesagerie 1-la-1 ──────────────────────────────────────────
