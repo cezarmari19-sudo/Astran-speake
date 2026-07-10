@@ -59,7 +59,9 @@
     "resetFinalCancel": "Abbrechen",
     "resetFinalConfirm": "Ja, alles löschen",
     "resetErrorTitle": "Fehler",
-    "resetErrorBody": "Das Löschen der Daten ist teilweise fehlgeschlagen. Starte die App neu und versuche es erneut."
+    "resetErrorBody": "Das Löschen der Daten ist teilweise fehlgeschlagen. Starte die App neu und versuche es erneut.",
+    "resetServerFailedTitle": "Lokale Daten gelöscht",
+    "resetServerFailedBody": "Deine Identität wurde von diesem Telefon gelöscht, aber wir konnten die Löschung auf dem Server nicht bestätigen (wahrscheinlich keine Internetverbindung)."
   },
   "donation": {
     "title": "Unterstütze Astran Chat ☕",
