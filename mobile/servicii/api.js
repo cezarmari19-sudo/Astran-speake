@@ -25,8 +25,14 @@
  */
 
 // ─── Configurare ────────────────────────────────────────────────
-const HTTP_BASE_URL = 'https://astran-speake.onrender.com';
-const WS_BASE_URL = 'wss://astran-speake.onrender.com';
+// URL-ul serverului vine din app.json → extra (setat la build-time), cu
+// fallback la instanța oficială Astran. Cine face fork din acest repo
+// își pune propriul URL în app.json — fără să atingă acest fișier — și
+// nu lovește accidental (sau intenționat) serverul original al proiectului.
+import Constants from 'expo-constants';
+
+const HTTP_BASE_URL = Constants.expoConfig?.extra?.httpBaseUrl ?? 'https://astran-speake.onrender.com';
+const WS_BASE_URL = Constants.expoConfig?.extra?.wsBaseUrl ?? 'wss://astran-speake.onrender.com';
 
 const DEFAULT_RETRY_ATTEMPTS = 3;
 const DEFAULT_RETRY_DELAY_MS = 3000;

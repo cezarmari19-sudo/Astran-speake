@@ -8,7 +8,9 @@
     "extra": {
       "eas": {
         "projectId": "f1bb986d-cf9b-4023-8e4f-5d0cb228d5f2"
-      }
+      },
+      "httpBaseUrl": "https://astran-speake.onrender.com",
+      "wsBaseUrl": "wss://astran-speake.onrender.com"
     },
     "platforms": ["android"],
     "splash": {
